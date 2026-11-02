@@ -1,9 +1,9 @@
 "use client";
 
 import { Leaf, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
 import { useCallback, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
+import { useTheme } from "../theme";
 
 const subscribe = () => () => {};
 const useHydrated = () => useSyncExternalStore(subscribe, () => true, () => false);
@@ -15,14 +15,8 @@ export function useThemeSwitch() {
   return useCallback(
     (origin?: { x: number; y: number }) => {
       const next = resolvedTheme === "dark" ? "brown" : resolvedTheme === "brown" ? "white" : "dark";
-      const apply = () => {
-        // Apply synchronously so the transition snapshot captures the new theme.
-        const root = document.documentElement;
-        root.classList.remove("dark", "brown", "white");
-        root.classList.add(next);
-        root.style.colorScheme = next === "white" ? "light" : "dark";
-        setTheme(next);
-      };
+      // setTheme applies the class synchronously, so the transition snapshot captures the new theme.
+      const apply = () => setTheme(next);
 
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       // The full-page snapshot and clip-path reveal stutter on phones, so only desktops get it.

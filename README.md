@@ -31,7 +31,7 @@ Open http://localhost:3000 — the first visit creates your (single, private) ac
 ## Stack
 
 Next.js 16 (App Router) · Tailwind v4 · Drizzle + Postgres (Neon on Vercel) ·
-jose sessions · Motion · Lenis · cmdk · next-themes · Swiss Ephemeris (`sweph`) for the horoscope.
+jose sessions · Motion · Lenis · cmdk · Swiss Ephemeris (`sweph`) for the horoscope.
 
 ## Horoscope
 

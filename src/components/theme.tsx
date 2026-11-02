@@ -1,0 +1,72 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+
+export const THEMES = ["white", "dark", "brown"] as const;
+export type Theme = (typeof THEMES)[number];
+export const THEME_KEY = "theme";
+const DEFAULT_THEME: Theme = "white";
+
+const listeners = new Set<() => void>();
+
+const isTheme = (v: unknown): v is Theme => THEMES.includes(v as Theme);
+
+function read(): Theme {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    return isTheme(v) ? v : DEFAULT_THEME;
+  } catch {
+    return DEFAULT_THEME;
+  }
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  // Another tab changed the theme.
+  const onStorage = (e: StorageEvent) => e.key === THEME_KEY && notify();
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(notify);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+/** Puts the theme on <html> (the class drives the CSS tokens) and keeps the browser's own UI in step. */
+export function applyTheme(theme: Theme) {
+  const root = document.documentElement;
+  root.classList.remove(...THEMES);
+  root.classList.add(theme);
+  root.style.colorScheme = theme === "white" ? "light" : "dark";
+}
+
+/** Briefly turns CSS transitions off so every surface switches colour at once instead of fading unevenly. */
+function withoutTransitions(change: () => void) {
+  const style = document.createElement("style");
+  style.textContent = "*,*::before,*::after{transition:none!important}";
+  document.head.appendChild(style);
+  change();
+  window.getComputedStyle(document.body); // flush the change while transitions are off
+  setTimeout(() => style.remove(), 1);
+}
+
+export function setTheme(theme: Theme) {
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    // Private mode: the choice just won't persist.
+  }
+  withoutTransitions(() => applyTheme(theme));
+  listeners.forEach((notify) => notify());
+}
+
+/** Current theme; `white` (Paper) until the client has read the stored choice. */
+export function useTheme() {
+  const theme = useSyncExternalStore(subscribe, read, () => DEFAULT_THEME);
+  return { theme, resolvedTheme: theme, setTheme };
+}
+
+/**
+ * Runs in <head> before first paint (rendered by the server layout, so React never executes it on the
+ * client) to apply the saved theme and avoid a flash of the wrong one.
+ */
+export const THEME_SCRIPT = `try{var t=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(t!=="dark"&&t!=="brown")t="white";var r=document.documentElement;r.classList.remove("white","dark","brown");r.classList.add(t);r.style.colorScheme=t==="white"?"light":"dark"}catch(e){}`;

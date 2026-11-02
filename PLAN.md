@@ -23,7 +23,7 @@ engine (streaks, XP, levels, achievements) that shows *real* progress over time.
 | Package manager | **pnpm** | Already installed (v11) |
 | Styling | **Tailwind CSS v4** + CSS variables | Token-based B&W theme |
 | Components | **shadcn/ui** (restyled monochrome) + Radix primitives | Accessible dialogs, popovers, menus |
-| Theme | **next-themes** | Light / dark / system, no flash |
+| Theme | Small built-in provider (`src/components/theme.tsx`) + inline `<head>` script | Paper / Charcoal / Cocoa, no flash, no client-rendered script |
 | Smooth scroll | **Lenis** (`lenis/react`) | Buttery scroll |
 | Animation | **Motion** (`motion/react`, formerly Framer Motion) | Page transitions, layout animations, number tickers |
 | Cursor | Custom cursor component (Motion springs) | Dot + ring, magnetic buttons, hover states |
@@ -293,7 +293,7 @@ track/
 
 ### Phase 0 — Foundation (Day 1–2) ✅ done
 - `pnpm create next-app` (TS, Tailwind, App Router, `src/`), ESLint + Prettier.
-- Tokens + fonts + `next-themes` + animated theme toggle.
+- Tokens + fonts + theme provider + animated theme toggle.
 - shadcn init, restyle to monochrome.
 - `SmoothScroll` (Lenis), `Cursor`, `Magnetic`, `PageTransition`, `Reveal`, `NumberTicker`.
 - App shell: sidebar, mobile nav, command palette skeleton.
