@@ -21,7 +21,7 @@ export const getCurrentUser = cache(async () => {
     where: eq(users.id, userId),
     columns: { id: true, name: true, email: true, settings: true, xp: true, createdAt: true },
   });
-  // Stale cookie for a deleted user.
-  if (!user) redirect("/login");
+  // Valid cookie, but the user is gone: clear it first, or /login would bounce straight back here.
+  if (!user) redirect("/api/session/clear");
   return user;
 });
