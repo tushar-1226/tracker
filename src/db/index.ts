@@ -1,4 +1,5 @@
 import "server-only";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool, types } from "pg";
 import * as schema from "./schema";
@@ -7,11 +8,15 @@ import * as schema from "./schema";
 types.setTypeParser(types.builtins.INT8, Number);
 types.setTypeParser(types.builtins.NUMERIC, Number);
 
+// Node tries each of a host's addresses for only 250ms by default. A database an ocean away (Neon in
+// us-east from India, say) answers slower than that, so every attempt was dropped and queries failed.
+setDefaultAutoSelectFamilyAttemptTimeout(5000);
+
 function connect() {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (!url) throw new Error("DATABASE_URL is not set — see .env.example (a postgres:// URL, e.g. from Neon).");
   // Serverless functions each hold their own pool, so keep it small.
-  const pool = new Pool({ connectionString: url, max: process.env.VERCEL ? 3 : 10, idleTimeoutMillis: 10_000 });
+  const pool = new Pool({ connectionString: url, max: process.env.VERCEL ? 3 : 10, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 15_000 });
   return drizzle(pool, { schema });
 }
 

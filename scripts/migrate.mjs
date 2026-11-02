@@ -1,9 +1,13 @@
 // Applies drizzle/ migrations. Used by `pnpm db:migrate` and the Vercel build (`vercel-build`).
 // Prefers the direct (unpooled) connection Neon provides, since migrations shouldn't go through a pooler.
 import { existsSync } from "node:fs";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+
+// See src/db/index.ts: the 250ms default per-address timeout is too short for a distant database.
+setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
