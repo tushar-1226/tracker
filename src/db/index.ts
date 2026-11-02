@@ -12,11 +12,15 @@ types.setTypeParser(types.builtins.NUMERIC, Number);
 // us-east from India, say) answers slower than that, so every attempt was dropped and queries failed.
 setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
+// pg currently treats sslmode=require/prefer/verify-ca as verify-full, warns about it, and will weaken
+// them in v9. Say verify-full outright: same behaviour today, no warning, no surprise on upgrade.
+const verifyFull = (url: string) => url.replace(/([?&])sslmode=(?:require|prefer|verify-ca)(?=&|$)/, "$1sslmode=verify-full");
+
 function connect() {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (!url) throw new Error("DATABASE_URL is not set — see .env.example (a postgres:// URL, e.g. from Neon).");
   // Serverless functions each hold their own pool, so keep it small.
-  const pool = new Pool({ connectionString: url, max: process.env.VERCEL ? 3 : 10, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 15_000 });
+  const pool = new Pool({ connectionString: verifyFull(url), max: process.env.VERCEL ? 3 : 10, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 15_000 });
   return drizzle(pool, { schema });
 }
 

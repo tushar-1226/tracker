@@ -32,7 +32,9 @@ try {
 }
 console.log(`Migrating ${host} (from ${name})…`);
 
-const pool = new pg.Pool({ connectionString: url, max: 1, connectionTimeoutMillis: 15_000 });
+// Same as src/db/index.ts: be explicit, since pg warns about (and will change) sslmode=require.
+const verifyFull = (u) => u.replace(/([?&])sslmode=(?:require|prefer|verify-ca)(?=&|$)/, "$1sslmode=verify-full");
+const pool = new pg.Pool({ connectionString: verifyFull(url), max: 1, connectionTimeoutMillis: 15_000 });
 try {
   await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
   console.log("Migrations applied.");
