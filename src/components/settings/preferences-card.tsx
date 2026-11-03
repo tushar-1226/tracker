@@ -21,7 +21,6 @@ export function PreferencesCard({ settings }: { settings: UserSettings }) {
     currency: settings.currency ?? "INR",
     units: settings.units ?? "kg",
     weekStartsOn: settings.weekStartsOn ?? 1,
-    cursor: settings.cursor !== false,
     workoutTarget: settings.workoutTarget ?? 3,
     learningTarget: settings.learningTarget ?? 30,
     readingGoal: settings.readingGoal ?? 12,
@@ -83,18 +82,6 @@ export function PreferencesCard({ settings }: { settings: UserSettings }) {
         </Row>
         <Row label="Reading goal" hint="Books to finish this year.">
           <Stepper label="reading goal" value={prefs.readingGoal} min={1} max={500} unit="books" onChange={(v) => set("readingGoal", v)} />
-        </Row>
-        <Row label="Custom cursor" hint="The dot-and-ring cursor on desktop.">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={prefs.cursor}
-            aria-label="Custom cursor"
-            onClick={() => set("cursor", !prefs.cursor)}
-            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${prefs.cursor ? "bg-tint" : "bg-subtle"}`}
-          >
-            <span className={`absolute top-1 size-5 rounded-full shadow-sm transition-all duration-300 ease-out-expo ${prefs.cursor ? "left-[calc(100%-1.5rem)] bg-background" : "left-1 bg-surface"}`} />
-          </button>
         </Row>
       </div>
     </Card>

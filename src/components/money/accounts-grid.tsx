@@ -18,7 +18,7 @@ export function AccountsGrid() {
           <motion.button
             key={a.id}
             type="button"
-            data-cursor-label="Edit"
+           
             onClick={() => openAccount(a)}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}

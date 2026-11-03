@@ -49,7 +49,7 @@ export function NotesView({ notes, tags, now }: { notes: NoteCard[]; tags: strin
         actions={
           <form action={createNote}>
             <Magnetic>
-              <Button type="submit" data-cursor-label="New">
+              <Button type="submit">
                 <Plus /> New note
               </Button>
             </Magnetic>
@@ -99,7 +99,7 @@ export function NotesView({ notes, tags, now }: { notes: NoteCard[]; tags: strin
               transition={{ delay: Math.min(i, 12) * 0.03, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
               className="mb-4 break-inside-avoid"
             >
-              <Link href={`/notes/${n.id}`} data-cursor-label="Open" className="block rounded-3xl bg-surface p-5 transition-colors hover:bg-subtle">
+              <Link href={`/notes/${n.id}`} className="block rounded-3xl bg-surface p-5 transition-colors hover:bg-subtle">
                 <div className="flex items-start justify-between gap-2">
                   <p className={cn("font-medium", !n.title && "text-muted")}>{n.title || "Untitled"}</p>
                   {n.pinned && <Pin className="size-3.5 shrink-0 fill-foreground" aria-label="Pinned" />}

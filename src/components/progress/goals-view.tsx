@@ -84,7 +84,7 @@ export function GoalsView({ goals, lookups, today, units, currency }: { goals: G
         description="Long-term goals that track themselves from your data."
         actions={
           <Magnetic>
-            <Button onClick={() => setForm((f) => ({ open: true, key: f.key + 1 }))} data-cursor-label="New">
+            <Button onClick={() => setForm((f) => ({ open: true, key: f.key + 1 }))}>
               <Plus /> New goal
             </Button>
           </Magnetic>

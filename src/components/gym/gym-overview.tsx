@@ -76,7 +76,7 @@ export function GymOverview({
         actions={
           active ? (
             <Magnetic>
-              <Button asChild data-cursor-label="Resume">
+              <Button asChild>
                 <Link href={`/gym/workout/${active.id}`}>
                   <Play /> Resume {active.name}
                 </Link>
@@ -84,7 +84,7 @@ export function GymOverview({
             </Magnetic>
           ) : (
             <Magnetic>
-              <Button onClick={() => start()} disabled={pending} data-cursor-label="Start">
+              <Button onClick={() => start()} disabled={pending}>
                 <Plus /> Start workout
               </Button>
             </Magnetic>
@@ -128,7 +128,7 @@ export function GymOverview({
               type="button"
               disabled={pending || !!active}
               onClick={() => start(t.id)}
-              data-cursor-label="Start"
+             
               className="flex h-full w-full flex-col gap-3 rounded-3xl bg-surface p-5 text-left transition-colors hover:bg-subtle disabled:opacity-50"
             >
               <span className="flex items-center gap-2 font-medium">
@@ -183,7 +183,7 @@ export function GymOverview({
                   <li key={w.id}>
                     <Link
                       href={`/gym/workout/${w.id}`}
-                      data-cursor-label="Open"
+                     
                       className="flex items-center gap-4 rounded-2xl px-2 py-3 transition-colors hover:bg-subtle"
                     >
                       <span className="w-20 shrink-0 text-xs text-muted">{dateLabel(w.date, today)}</span>
@@ -239,7 +239,7 @@ export function GymOverview({
             <Link
               key={r.exerciseId}
               href={`/gym/exercises/${r.exerciseId}`}
-              data-cursor-label="Open"
+             
               className="rounded-3xl bg-surface p-5 transition-colors hover:bg-subtle"
             >
               <p className="truncate text-sm text-muted">{r.name}</p>

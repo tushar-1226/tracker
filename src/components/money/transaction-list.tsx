@@ -56,7 +56,7 @@ export function TransactionList({ txns, empty }: { txns: TxnRow[]; empty?: React
                   >
                     <button
                       type="button"
-                      data-cursor-label="Edit"
+                     
                       onClick={() => openTransaction(t)}
                       className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-subtle"
                     >

@@ -62,7 +62,7 @@ export function MoneyOverview({
               Add account
             </Button>
             <Magnetic>
-              <Button onClick={() => openTransaction()} data-cursor-label="Add">
+              <Button onClick={() => openTransaction()}>
                 <Plus /> Add transaction
               </Button>
             </Magnetic>

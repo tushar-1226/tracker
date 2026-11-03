@@ -10,7 +10,7 @@ engine (streaks, XP, levels, achievements) that shows *real* progress over time.
 
 - **One place for daily life** — log anything in under 10 seconds.
 - **Show real progress** — trends, streaks, personal records, achievements, not just checkboxes.
-- **Beautiful & calm** — strictly monochrome, light/dark, smooth scroll, custom cursor, subtle motion.
+- **Beautiful & calm** — strictly monochrome, light/dark, smooth scroll, subtle motion.
 - **Fast & private** — your data in your own database; works great on desktop and phone.
 
 ---

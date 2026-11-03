@@ -272,7 +272,7 @@ export function WorkoutLogger({
           <WorkoutMenu workoutId={workout.id} canTemplate={finished && items.length > 0} defaultName={meta.name} />
           {!finished && (
             <Magnetic>
-              <Button onClick={finish} disabled={finishing} data-cursor-label="Finish">
+              <Button onClick={finish} disabled={finishing}>
                 {finishing ? <LoaderCircle className="animate-spin" /> : <Check />} Finish
               </Button>
             </Magnetic>

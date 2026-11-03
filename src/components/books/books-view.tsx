@@ -64,7 +64,7 @@ export function BooksView({
         description="Your library and reading goal."
         actions={
           <Magnetic>
-            <Button onClick={() => setAdd((a) => ({ open: true, key: a.key + 1 }))} data-cursor-label="Add">
+            <Button onClick={() => setAdd((a) => ({ open: true, key: a.key + 1 }))}>
               <Plus /> Add book
             </Button>
           </Magnetic>
@@ -114,7 +114,7 @@ export function BooksView({
         <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6">
           {shelved.map((b, i) => (
             <motion.div key={b.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.03, duration: 0.45 }}>
-              <Link href={`/books/${b.id}`} data-cursor-label="Open" className="group block">
+              <Link href={`/books/${b.id}`} className="group block">
                 <BookCover src={b.coverUrl} title={b.title} className="transition-transform duration-500 ease-out-expo group-hover:-translate-y-1" />
                 <p className="mt-2 line-clamp-2 text-xs font-medium">{b.title}</p>
                 <p className="truncate text-[11px] text-muted">{b.status === "finished" && b.rating ? "★".repeat(b.rating) : b.author}</p>
@@ -206,7 +206,7 @@ function ReadingCard({ book, index, logs, today }: { book: BookCard; index: numb
       transition={{ delay: index * 0.05, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
       className="flex gap-5 rounded-3xl bg-surface p-5"
     >
-      <Link href={`/books/${book.id}`} className="w-24 shrink-0" data-cursor-label="Open">
+      <Link href={`/books/${book.id}`} className="w-24 shrink-0">
         <BookCover src={book.coverUrl} title={book.title} />
       </Link>
       <div className="flex min-w-0 flex-1 flex-col">

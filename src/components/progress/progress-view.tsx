@@ -104,7 +104,7 @@ export function ProgressView({
           const Icon = MODULE_ICON[m.key];
           return (
             <StaggerItem key={m.key}>
-              <Link href={m.href} data-cursor-label="Open" className={`tint-${m.key} group relative flex h-full flex-col gap-4 overflow-hidden rounded-3xl bg-surface p-4 transition-transform hover:-translate-y-0.5`}>
+              <Link href={m.href} className={`tint-${m.key} group relative flex h-full flex-col gap-4 overflow-hidden rounded-3xl bg-surface p-4 transition-transform hover:-translate-y-0.5`}>
                 <span aria-hidden className="tint-glow pointer-events-none absolute inset-0 opacity-50 transition-opacity duration-500 group-hover:opacity-100" />
                 <span className="relative flex items-center justify-between text-sm">
                   {m.label}

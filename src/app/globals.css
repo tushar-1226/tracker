@@ -421,15 +421,6 @@
   pointer-events: none;
 }
 
-/* ---------- Custom cursor ---------- */
-html.custom-cursor,
-html.custom-cursor * {
-  cursor: none !important;
-}
-html.custom-cursor :is(input, textarea, [contenteditable="true"]) {
-  cursor: text !important;
-}
-
 /* ---------- Theme switch: circular reveal (View Transitions API) ---------- */
 ::view-transition-old(root),
 ::view-transition-new(root) {

@@ -21,7 +21,7 @@ export function TodaySkyCard({ h }: { h: HoroscopeView | null }) {
   const n = names(h.lang);
   const { headline } = readingText(h.reading, h.lang, h.panchang.tithi);
   return (
-    <Link href="/horoscope" data-cursor-label="Open" className="block" lang={h.lang === "hi" ? "hi" : "en"}>
+    <Link href="/horoscope" className="block" lang={h.lang === "hi" ? "hi" : "en"}>
       <Card className="grid gap-4 transition-colors hover:bg-subtle md:grid-cols-[auto_1fr_auto] md:items-center">
         <div className="flex items-baseline gap-2">
           <span className="tabular text-5xl font-medium">{h.reading.score}</span>

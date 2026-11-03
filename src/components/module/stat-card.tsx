@@ -31,7 +31,7 @@ export function StatCard({
   return (
     <Link
       href={href}
-      data-cursor-label="Open"
+     
       className={cn(
         "group relative flex h-full flex-col justify-between gap-6 overflow-hidden rounded-3xl bg-surface p-5 md:gap-8 md:p-6 transition-transform duration-300 hover:-translate-y-0.5",
         tint && `tint-${tint}`,

@@ -65,7 +65,7 @@ export function HabitsBoard({
         description="Build streaks, one day at a time."
         actions={
           <Magnetic>
-            <Button onClick={() => openForm()} data-cursor-label="New">
+            <Button onClick={() => openForm()}>
               <Plus /> New habit
             </Button>
           </Magnetic>
@@ -180,7 +180,7 @@ function HabitRow({
         <HabitIcon name={habit.icon} />
       </div>
 
-      <Link href={`/habits/${habit.id}`} data-cursor-label="View" className="min-w-0 flex-1">
+      <Link href={`/habits/${habit.id}`} className="min-w-0 flex-1">
         <p className={cn("truncate font-medium transition-opacity", offDay && !done && "opacity-50")}>{habit.name}</p>
         <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted">
           <Flame className="size-3 shrink-0" />

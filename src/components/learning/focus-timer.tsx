@@ -126,7 +126,7 @@ export function FocusTimer({ skills }: { skills: { id: string; name: string }[] 
               className="w-full max-w-xs"
             />
             <Magnetic>
-              <Button size="lg" onClick={() => write(begin(skillId, Number(length)))} disabled={!skillId} data-cursor-label="Focus">
+              <Button size="lg" onClick={() => write(begin(skillId, Number(length)))} disabled={!skillId}>
                 <Play /> Start focus
               </Button>
             </Magnetic>
