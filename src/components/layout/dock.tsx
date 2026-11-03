@@ -1,7 +1,7 @@
 "use client";
 
-import { BookOpen, Dumbbell, LayoutGrid, ListChecks, MoonStar, Wallet, type LucideIcon } from "lucide-react";
-import { AnimatePresence, type MotionValue, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
+import { Dumbbell, Ellipsis, LayoutGrid, ListChecks, MoonStar, Wallet, type LucideIcon } from "lucide-react";
+import { type MotionValue, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
@@ -32,20 +32,21 @@ export function Dock({ userName, level, levelProgress }: { userName: string; lev
     <>
       <nav
         aria-label="Main"
-        onMouseMove={(e) => mouseX.set(e.clientX)}
-        onMouseLeave={() => mouseX.set(Infinity)}
-        className="glass fixed bottom-[calc(0.875rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 items-end gap-1 rounded-full p-1.5"
+        // Only a real mouse magnifies: a tap also fires mouse events, which used to leave an icon enlarged.
+        onPointerMove={(e) => e.pointerType === "mouse" && mouseX.set(e.clientX)}
+        onPointerLeave={() => mouseX.set(Infinity)}
+        className="glass fixed bottom-[calc(0.625rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[min(calc(100%-1.25rem),24rem)] -translate-x-1/2 items-center gap-0.5 rounded-full p-1 sm:bottom-[calc(0.875rem+env(safe-area-inset-bottom))] sm:w-auto sm:items-end sm:gap-1 sm:p-1.5"
       >
         {DOCK.map((d) => (
           <DockItem key={d.href} item={d} active={isActive(pathname, d.href)} mouseX={mouseX} />
         ))}
-        <span aria-hidden className="mx-1 mb-3 h-6 w-px bg-hairline" />
+        <span aria-hidden className="mx-0.5 hidden h-6 w-px bg-hairline sm:mx-1 sm:mb-3 sm:block" />
         <DockButton
           label={!inDock && current ? current.label : "More"}
           active={!inDock}
           mouseX={mouseX}
           onClick={() => setMoreOpen(true)}
-          icon={!inDock && current ? current.icon : BookOpen}
+          icon={!inDock && current ? current.icon : Ellipsis}
           more
         />
       </nav>
@@ -68,7 +69,7 @@ function DockItem({ item, active, mouseX }: { item: (typeof DOCK)[number]; activ
   const ref = useRef<HTMLAnchorElement>(null);
   const scale = useMagnify(ref, mouseX);
   return (
-    <Link ref={ref} href={item.href} aria-label={item.label} aria-current={active ? "page" : undefined} className="group relative">
+    <Link ref={ref} href={item.href} aria-label={item.label} aria-current={active ? "page" : undefined} className="group relative flex-1 sm:flex-none">
       <DockPill icon={item.icon} label={item.label} active={active} scale={scale} />
     </Link>
   );
@@ -78,7 +79,7 @@ function DockButton({ label, icon, active, mouseX, onClick, more }: { label: str
   const ref = useRef<HTMLButtonElement>(null);
   const scale = useMagnify(ref, mouseX);
   return (
-    <button ref={ref} type="button" onClick={onClick} aria-label={more ? "All sections" : label} className="group relative">
+    <button ref={ref} type="button" onClick={onClick} aria-label={more ? "All sections" : label} className="group relative flex-1 sm:flex-none">
       <DockPill icon={icon} label={label} active={active} scale={scale} />
     </button>
   );
@@ -87,11 +88,9 @@ function DockButton({ label, icon, active, mouseX, onClick, more }: { label: str
 function DockPill({ icon: Icon, label, active, scale }: { icon: LucideIcon; label: string; active: boolean; scale: MotionValue<number> }) {
   return (
     <motion.span
-      layout
       style={{ scale, originY: 1 }}
-      transition={{ layout: { type: "spring", stiffness: 500, damping: 38 } }}
       className={cn(
-        "relative flex h-12 min-w-12 items-center justify-center gap-2 rounded-full px-3.5 transition-colors duration-300",
+        "relative flex h-11 w-full items-center justify-center rounded-full transition-colors duration-300 sm:h-12 sm:w-auto sm:min-w-12 sm:px-3.5",
         active ? "text-tint-ink" : "text-muted hover:text-foreground",
       )}
     >
@@ -105,20 +104,16 @@ function DockPill({ icon: Icon, label, active, scale }: { icon: LucideIcon; labe
         />
       )}
       <Icon className="relative size-[22px] shrink-0" strokeWidth={active ? 2 : 1.75} />
-      <AnimatePresence initial={false}>
-        {active && (
-          <motion.span
-            key={label}
-            initial={{ opacity: 0, width: 0 }}
-            animate={{ opacity: 1, width: "auto" }}
-            exit={{ opacity: 0, width: 0 }}
-            transition={{ type: "spring", stiffness: 500, damping: 38 }}
-            className="relative hidden overflow-hidden text-sm font-medium whitespace-nowrap sm:block"
-          >
-            {label}
-          </motion.span>
+      {/* The label opens with a CSS grid track rather than a measured width, so it can never sit on the icon. */}
+      <span
+        aria-hidden={!active}
+        className={cn(
+          "relative hidden transition-[grid-template-columns,opacity] duration-300 ease-out sm:grid",
+          active ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0",
         )}
-      </AnimatePresence>
+      >
+        <span className={cn("min-w-0 overflow-hidden text-sm font-medium whitespace-nowrap", active && "pl-2")}>{label}</span>
+      </span>
       {!active && (
         <span className="pointer-events-none absolute -top-9 left-1/2 hidden -translate-x-1/2 rounded-full bg-foreground px-2.5 py-1 text-xs whitespace-nowrap text-background opacity-0 transition-opacity group-hover:opacity-100 [@media(pointer:fine)]:block">
           {label}

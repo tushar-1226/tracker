@@ -37,7 +37,7 @@ export function RestTimer({ rest, onChange }: { rest: Rest; onChange: (rest: Res
           animate={{ y: 0, opacity: 1, scale: 1 }}
           exit={{ y: 40, opacity: 0, scale: 0.95 }}
           transition={{ type: "spring", stiffness: 400, damping: 32 }}
-          className="fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2"
+          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(6.25rem+env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2"
           role="timer"
           aria-live="polite"
         >
