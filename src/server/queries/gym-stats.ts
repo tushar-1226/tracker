@@ -3,12 +3,10 @@ import { type Day, addDays, startOfWeek } from "@/lib/dates";
 import {
   type DatedSet,
   type ExerciseKind,
-  type Units,
   findPRs,
   isComplete,
   setVolume,
   summarizeSets,
-  toDisplayWeight,
 } from "@/lib/fitness";
 
 type Ex = { id: string; name: string; kind: ExerciseKind };
@@ -25,12 +23,6 @@ export function computePRs(library: Ex[], history: Map<string, DatedSet[]>) {
   }
   return { prIds, records };
 }
-
-/** Converts a dated set's kg to display units (for summaries shown in the UI). */
-export const inUnits = <T extends { weight: number | null }>(s: T, units: Units): T => ({
-  ...s,
-  weight: s.weight === null ? null : toDisplayWeight(s.weight, units),
-});
 
 export function workoutSummaries(
   workouts: { id: string; name: string; date: Day; durationMin: number | null; finishedAt: Date | null }[],

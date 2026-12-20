@@ -1,5 +1,5 @@
 import type { Day } from "@/lib/dates";
-import type { Frequency, HabitLike, HabitType, LogMap } from "./stats";
+import type { Frequency, HabitType, LogMap } from "./stats";
 
 /** Serializable habit shape passed from server to client components. */
 export type HabitView = {
@@ -15,8 +15,6 @@ export type HabitView = {
 };
 
 export const logMap = (h: Pick<HabitView, "logs">): LogMap => new Map(Object.entries(h.logs));
-
-export const asHabitLike = (h: HabitView): HabitLike => h;
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
