@@ -10,7 +10,7 @@ engine (streaks, XP, levels, achievements) that shows *real* progress over time.
 
 - **One place for daily life** — log anything in under 10 seconds.
 - **Show real progress** — trends, streaks, personal records, achievements, not just checkboxes.
-- **Beautiful & calm** — strictly monochrome, light/dark, smooth scroll, subtle motion.
+- **Beautiful & calm** — warm neutral themes with one muted tint per section, smooth scroll, subtle motion.
 - **Fast & private** — your data in your own database; works great on desktop and phone.
 
 ---
@@ -19,29 +19,32 @@ engine (streaks, XP, levels, achievements) that shows *real* progress over time.
 
 | Layer | Choice | Why |
 |---|---|---|
-| Framework | **Next.js 16 (App Router)**, TypeScript, React Server Components | Server Actions for mutations, fast pages |
-| Package manager | **pnpm** | Already installed (v11) |
-| Styling | **Tailwind CSS v4** + CSS variables | Token-based B&W theme |
-| Components | **shadcn/ui** (restyled monochrome) + Radix primitives | Accessible dialogs, popovers, menus |
-| Theme | Small built-in provider (`src/components/theme.tsx`) + inline `<head>` script | Paper / Charcoal / Cocoa, no flash, no client-rendered script |
-| Smooth scroll | **Lenis** (`lenis/react`) | Buttery scroll |
-| Animation | **Motion** (`motion/react`, formerly Framer Motion) | Page transitions, layout animations, number tickers |
-| Cursor | Custom cursor component (Motion springs) | Dot + ring, magnetic buttons, hover states |
-| Database | **Postgres** (local, or **Neon** on Vercel) via `pg` | Works on Vercel's read-only serverless functions; free hosted tier |
+| Framework | **Next.js 16 (App Router)**, React 19, TypeScript, Server Components | Server actions for mutations, fast pages |
+| Package manager | **pnpm** | |
+| Styling | **Tailwind CSS v4** + CSS variables | Theme and section-tint tokens in `globals.css` |
+| Components | Own components in `src/components/ui` on **Radix** primitives (`radix-ui`) | Accessible dialogs, menus; styled to the design system |
+| Theme | Small built-in provider (`src/components/theme.tsx`) + inline `<head>` script | Paper / Charcoal / Cocoa, no flash |
+| Smooth scroll | **Lenis** (`lenis/react`), stepped at most 60 times a second | Smooth wheel scrolling on desktop |
+| Animation | **Motion** (`motion/react`) | Page transitions, layout animations, number tickers |
+| Database | **Postgres** (local, or **Neon** on Vercel) via `pg` | Works on serverless functions; free hosted tier |
 | ORM | **Drizzle ORM** + drizzle-kit migrations | Type-safe, lightweight |
-| Auth | **jose** session cookie + bcrypt, following the Next.js 16 auth guide (single owner account) | Keeps your data private, no extra dependency |
-| Validation | **Zod** + **react-hook-form** | Shared schemas client/server |
-| Charts | **Recharts** (styled monochrome) + custom SVG heatmaps | Trends, rings, contribution graphs |
-| Dates | **date-fns** | Streak math, week/month ranges |
-| Rich notes | **Tiptap** (markdown-ish editor) | Notes & journal |
-| Command palette | **cmdk** | `⌘K` quick-log anything |
-| State (client) | **Zustand** (only for UI state: cursor, palette, quick-add) | Server is source of truth |
-| Testing | **Vitest** (logic) + **Playwright** (flows) | Streak/XP math must be correct |
+| Auth | **jose** session cookie + bcrypt, following the Next.js 16 auth guide (single owner account) | No extra dependency |
+| Validation | **Zod** (`src/lib/validators`), forms via `useActionState` | Shared schemas for actions and imports |
+| Charts | Hand-written SVG (`src/components/charts`) | Rings, heatmaps, line/column charts; each with a table view |
+| Dates | Own helpers (`src/lib/dates.ts`) on `YYYY-MM-DD` strings | Streak math without time zone drift |
+| Rich notes | **Tiptap** | Notes |
+| Command palette | **cmdk** | `⌘K` search and quick actions |
+| Push | **web-push** (VAPID) + service worker | Reminders |
+| Horoscope | **Swiss Ephemeris** (`sweph`, native addon) | Planet positions |
+| Testing | **Vitest** + **PGlite** (in-process Postgres for integration tests) | Streak/XP math and queries must be correct |
 | Deploy | **Vercel** + Neon Postgres | Free, simple |
+
+Dropped from the original plan: Recharts (custom SVG instead), shadcn/ui CLI, react-hook-form, Zustand, date-fns
+(one leftover use in the greeting), and the custom cursor (removed). Playwright is not set up yet (see Phase 7).
 
 ---
 
-## 3. Design System (B&W Minimal)
+## 3. Design System
 
 ### Style — soft & fluid (current)
 - No borders: large rounded surfaces (`rounded-3xl`) on a soft grey canvas, separated by gentle shadows.
@@ -65,23 +68,22 @@ engine (streaks, XP, levels, achievements) that shows *real* progress over time.
 
 ### Layout
 - No sidebar: a top bar (wordmark, search, theme, avatar with level ring) plus a **floating dock** at the bottom on every
-  screen size — Home, Habits, Money, Gym, Horoscope and "All sections", which opens a full-screen sheet.
+  screen size — Home, Habits, Money, Gym, Horoscope and "More", which opens a sheet with every section.
 - Generous whitespace, borderless `rounded-3xl` cards with soft shadows.
 - Bento-grid dashboard.
 
 ### Motion principles
-- **Lenis** smooth scroll globally (disabled inside scrollable modals / editor).
-- Page transitions: fade + 8px slide-up, 250ms, `ease-[0.22,1,0.36,1]`.
-- Lists: staggered reveal on enter (30ms stagger).
+- **Lenis** smooth scroll only with a fine pointer (mouse/trackpad) and without reduced motion; touch devices
+  scroll natively. Lenis is stepped at most 60 times a second.
+- Page transitions: fade + 8px slide-up, 350ms, `ease-[0.22,1,0.36,1]` (`src/app/(app)/template.tsx`).
+- Lists: staggered reveal on enter.
 - Numbers: count-up tickers when stats come into view.
-- Habit check: satisfying scale + stroke-draw checkmark.
-- Achievement unlock: full-screen minimal toast with a drawn badge outline.
-- Respect `prefers-reduced-motion` → disable Lenis, cursor, and large transitions.
+- Habit check: scale + stroke-draw checkmark.
+- Respect `prefers-reduced-motion` → no Lenis, no large transitions.
 
-### Custom cursor
-- Small solid dot (6px) + trailing ring (32px) using spring physics, `mix-blend-mode: difference` so it auto-inverts on B&W.
-- States: grows on links/buttons, shows text label on cards ("Open", "Log"), I-beam on inputs, hidden on touch devices.
-- **Magnetic** effect on primary buttons and the quick-add FAB.
+### Custom cursor — removed
+- The dot + ring cursor was removed (commit `b50ce9f`); the system cursor is used everywhere.
+  `Magnetic` hover on primary buttons remains.
 
 ---
 
@@ -91,10 +93,10 @@ engine (streaks, XP, levels, achievements) that shows *real* progress over time.
 - Greeting + date + **Life Score** (0–100, today) and current **Level/XP bar**.
 - Today's habits (one-tap check), today's spend vs daily budget, workout today?, reading progress, learning minutes.
 - Weekly overview chart, active streaks, recent achievements, "On this day" journal memory.
-- Quick-add (`⌘K` or `+` FAB): log expense, habit, workout, note, book pages, study session.
+- Quick actions through `⌘K` (command palette). *A separate `+` quick-add button was not built.*
 
 ### 4.2 Habits (`/habits`)
-- Habit types: **boolean** (did it), **count** (8 glasses water), **duration** (30 min meditation), **negative/quit** (no sugar — counts days clean).
+- Habit types: **check** (did it), **count** (8 glasses water), **duration** (30 min meditation), **negative/quit** (no sugar — counts days clean).
 - Frequency: daily, specific weekdays, X times per week.
 - GitHub-style **contribution heatmap** per habit + combined.
 - Current streak, best streak, completion rate (7d/30d/all), "streak freeze" tokens earned by consistency.
@@ -102,7 +104,7 @@ engine (streaks, XP, levels, achievements) that shows *real* progress over time.
 
 ### 4.3 Money (`/money`) — accounts & net worth
 - Accounts: cash, bank, card, savings, investments, loans.
-- Transactions: income / expense / transfer, category, tags, note, date.
+- Transactions: income / expense / transfer, category, note, date. Amounts stored in paise (integers). *Tags not built.*
 - Recurring transactions (salary, rent, subscriptions) auto-generated.
 - **Net worth over time** chart, monthly income vs expense, savings rate.
 - Subscriptions view (what you pay monthly/yearly).
@@ -119,7 +121,7 @@ engine (streaks, XP, levels, achievements) that shows *real* progress over time.
 - **Workout logger**: sets × reps × weight, rest timer, notes; templates (Push / Pull / Legs).
 - **Personal records** auto-detected (heaviest, most reps, estimated 1RM via Epley).
 - Progress charts per exercise (est. 1RM over time), weekly volume per muscle group.
-- Body metrics: weight, body fat %, measurements; progress photos (optional, stored privately).
+- Body metrics: weight, body fat %, waist. *Progress photos not built.*
 - Workout heatmap & weekly frequency.
 
 ### 4.6 Learning (`/learning`)
@@ -138,7 +140,7 @@ engine (streaks, XP, levels, achievements) that shows *real* progress over time.
 
 ### 4.8 Notes (`/notes`)
 - Tiptap editor, markdown shortcuts, tags, pin, search (full-text).
-- Link notes to anything (a book, a skill, a workout).
+- *Linking notes to books, skills or workouts: not built.*
 
 ### 4.9 Journal / Daily Log (`/journal`)
 - One entry per day: mood (1–5), energy, sleep hours, gratitude, free text.
@@ -151,28 +153,31 @@ engine (streaks, XP, levels, achievements) that shows *real* progress over time.
 - See section 5. Trophy case, level history, yearly "Wrapped"-style review.
 
 ### 4.12 Settings (`/settings`)
-- Theme, currency, week start day, units (kg/lb), cursor on/off, reduced motion, data **export/import (JSON/CSV)**.
+- Theme, currency, week start day, units (kg/lb), workout/learning/reading targets, name and password,
+  data **export/import (JSON)**. Reminders and notifications. *CSV export not built.*
 
 ---
 
 ## 5. Progress Engine (the "real progress" part)
 
 ### XP & Levels
-Every meaningful action awards XP:
+Every meaningful action awards XP, recorded once per source in `xp_events` (so undoing an action revokes it):
 
 | Action | XP |
 |---|---|
 | Complete habit | 10 |
 | Full day of habits (all done) | +25 bonus |
-| Log workout | 30 (+20 if PR) |
-| 25 min study session | 15 |
+| Log workout | 30 (+20 if it has a PR) |
+| Study | 15 per 25 min |
 | Finish a book | 100 |
 | Journal entry | 10 |
 | Stay under daily budget | 10 |
-| Hit monthly budget | 150 |
+| Stay under monthly budget | 150 |
+| Achievement tier (bronze / silver / gold) | 25 / 50 / 100 |
+| Complete a goal | 200 |
 
-- Level curve: `xpForLevel(n) = 100 * n^1.5` → early levels fast, later levels meaningful.
-- Each module also has its own level (Fitness Lv 7, Reading Lv 4…) shown as a radial "skill wheel".
+- Level curve: `xpForLevel(n) = 100 * n^1.5` → early levels fast, later levels meaningful (`src/lib/progress/levels.ts`).
+- Each module also has its own level (Fitness, Reading, …), from the XP its sources earned (`src/lib/progress/modules.ts`).
 
 ### Life Score (daily, 0–100)
 Weighted average of today's completion across enabled modules (habits %, budget adherence, workout done/rest day planned, learning minutes vs target, journal written). Shown as a ring + 30-day trend line.
@@ -188,8 +193,9 @@ Weighted average of today's completion across enabled modules (habits %, budget 
 - **Learning:** 10 / 100 / 1000 hours, Polymath (5 skills >10h).
 - **Books:** Bookworm (first finish), 12 in a year, 10,000 pages.
 - **Meta:** Level 10/25/50, 365 days logged.
-- Tiered (bronze/silver/gold rendered as outline / half-fill / solid in B&W).
-- Defined declaratively in code (`achievements.ts`) with a `check(ctx)` function; evaluated after each mutation in a server action and on a daily job.
+- 17 achievements, each tiered bronze / silver / gold, defined declaratively in `src/lib/progress/achievements.ts`.
+- Evaluated in the per-request progress snapshot (`src/server/progress.ts`), which the app layout syncs after every
+  mutation: newly reached tiers are recorded and award XP once.
 
 ### Insights
 - Weekly summary card (every Monday): best day, total spend, workouts, hours learned, streaks kept/lost.
@@ -198,50 +204,59 @@ Weighted average of today's completion across enabled modules (habits %, budget 
 
 ---
 
-## 6. Data Model (Drizzle, simplified)
+## 6. Data Model
+
+31 tables in `src/db/schema` (one file per module). Every per-user table has a `user_id` (cascade on user delete),
+and every query and write filters on it. Ids are text UUIDs. Day-level dates are `YYYY-MM-DD` text (no time zone
+drift in streaks); money is integer paise. Text "enums" use `text(…, { enum })` with lists in `enums.ts`.
 
 ```
-users            id, name, email, settings(json), xp, level, createdAt
+users                  id, name, email, password_hash, settings(json), xp, session_version, created_at
+login_failures         id, key ("ip:…" | "email:…"), at                        -- login throttling
 
-habits           id, userId, name, icon, type(bool|count|duration|quit), target,
-                 unit, frequency(json), order, archivedAt, createdAt
-habit_logs       id, habitId, date, value, note          -- unique(habitId, date)
+habits                 id, user_id, name, icon, type(check|count|duration|quit), target, unit,
+                       frequency(json), start_date, position, archived_at
+habit_logs             id, habit_id, user_id, date, value, note               -- unique(habit_id, date)
+xp_events              id, user_id, source, source_key, amount                -- unique(user_id, source, source_key)
 
-accounts         id, userId, name, type, currency, openingBalance, archivedAt
-categories       id, userId, name, kind(income|expense), icon
-transactions     id, userId, accountId, categoryId, type(income|expense|transfer),
-                 amount, toAccountId, date, note, tags(json), recurringId
-recurring_rules  id, userId, template(json), rrule, nextRunAt
-budgets          id, userId, categoryId, month(YYYY-MM), limit
-savings_goals    id, userId, name, target, saved, deadline
+accounts               id, user_id, name, type, opening_balance, position, archived_at
+categories             id, user_id, name, kind(income|expense), icon, position, archived_at
+transactions           id, user_id, type(income|expense|transfer), amount, account_id, to_account_id,
+                       category_id, date, note, recurring_id, client_id       -- client_id de-duplicates offline posts
+recurring_rules        id, user_id, type, amount, account_id, to_account_id, category_id, note,
+                       every(weekly|monthly|yearly), start_date, next_date, active
+budgets                id, user_id, category_id, amount                       -- standing monthly limit per category
+savings_goals          id, user_id, name, icon, target, deadline, completed_at
+goal_contributions     id, goal_id, user_id, amount, date
 
-exercises        id, userId, name, muscleGroup, kind(strength|cardio|bodyweight)
-workouts         id, userId, date, templateName, durationMin, note
-workout_sets     id, workoutId, exerciseId, setIndex, reps, weight, distance, timeSec, isPR
-workout_templates id, userId, name, exercises(json)
-body_metrics     id, userId, date, weight, bodyFat, measurements(json)
+exercises              id, user_id, name, muscle, kind(strength|bodyweight|cardio|timed), archived_at
+workouts               id, user_id, name, date, started_at, finished_at, duration_min, note
+workout_sets           id, workout_id, user_id, exercise_id, position, set_index, reps, weight,
+                       distance, duration_sec, done                           -- PRs computed from history
+workout_templates      id, user_id, name, items(json: exerciseId, sets), position
+body_metrics           id, user_id, date, weight, body_fat, waist             -- unique(user_id, date)
 
-skills           id, userId, name, targetHours, archivedAt
-study_sessions   id, skillId, date, minutes, summary, resourceId
-resources        id, skillId, title, url, kind, status
-til_entries      id, userId, date, text, skillId?
+skills                 id, user_id, name, icon, target_hours, position, archived_at
+study_sessions         id, user_id, skill_id, date, minutes, summary
+resources              id, user_id, skill_id, title, url, kind, status
+tils                   id, user_id, skill_id, date, text
 
-books            id, userId, title, author, coverUrl, totalPages, status,
-                 startedAt, finishedAt, rating, review
-reading_logs     id, bookId, date, pagesRead, currentPage
-highlights       id, bookId, page, text
+books                  id, user_id, title, author, cover_url, total_pages, status, started_at,
+                       finished_at, rating, review, ol_key
+reading_logs           id, user_id, book_id, date, pages                      -- unique(book_id, date)
+highlights             id, user_id, book_id, text, page
 
-notes            id, userId, title, content(json), tags(json), pinned,
-                 linkedType?, linkedId?, updatedAt
-journal_entries  id, userId, date, mood, energy, sleepHours, gratitude, content  -- unique(userId, date)
+notes                  id, user_id, title, content(json), text, tags(json), pinned, updated_at
+journal_entries        id, user_id, date, mood, energy, sleep_hours, gratitude, content -- unique(user_id, date)
 
-goals            id, userId, title, metric(json)?, target, deadline, status
-goal_milestones  id, goalId, title, doneAt
+goals                  id, user_id, title, metric(json), target, baseline, deadline, completed_at, archived_at
+goal_milestones        id, user_id, goal_id, title, position, done_at
+achievements_unlocked  id, user_id, key, tier, unlocked_at, seen_at
 
-xp_events        id, userId, source, sourceId, amount, createdAt   -- audit trail, enables recompute
-achievements_unlocked  id, userId, achievementKey, tier, unlockedAt
+push_subscriptions     id, user_id, endpoint, p256dh, auth, device            -- unique(endpoint)
+reminders              id, user_id, kind, ref_id, title, body, url, time, days(json), enabled, last_sent_date
 ```
-Dates stored as `YYYY-MM-DD` strings for day-level records (avoids timezone bugs in streaks).
+(`created_at` omitted.)
 
 ---
 
@@ -251,40 +266,47 @@ Dates stored as `YYYY-MM-DD` strings for day-level records (avoids timezone bugs
 track/
 ├─ src/
 │  ├─ app/
-│  │  ├─ (auth)/login/page.tsx
-│  │  ├─ (app)/
-│  │  │  ├─ layout.tsx            # sidebar, Lenis, cursor, page transitions
+│  │  ├─ (auth)/login/            # sign in / create the owner account
+│  │  ├─ (app)/                   # every signed-in page; layout = top bar, dock, progress sync
 │  │  │  ├─ page.tsx              # dashboard
-│  │  │  ├─ habits/  money/  budget/  gym/  learning/
-│  │  │  ├─ books/  notes/  journal/  goals/  progress/  settings/
-│  │  │  ├─ layout.tsx               # fonts, ThemeProvider
-│  │  └─ globals.css              # tokens
+│  │  │  ├─ habits/ money/ budget/ gym/ learning/ books/ notes/ journal/
+│  │  │  ├─ goals/ progress/[year]/ horoscope/{compatibility,muhurta}/ settings/
+│  │  │  └─ template.tsx          # page transition
+│  │  ├─ api/                     # cron/reminders, export, import, habits/[id]/done, session/clear
+│  │  ├─ icons/[size]/  manifest.ts  apple-icon.tsx
+│  │  └─ layout.tsx  globals.css  # fonts, theme, tokens
 │  ├─ components/
-│  │  ├─ ui/                      # shadcn (restyled)
-│  │  ├─ motion/                  # SmoothScroll, Cursor, Magnetic, PageTransition,
-│  │  │                           # Reveal, NumberTicker, DrawCheck
-│  │  ├─ charts/                  # Heatmap, Ring, LineTrend, BarStack (monochrome)
-│  │  ├─ layout/                  # Sidebar, MobileNav, CommandPalette, ThemeToggle
-│  │  └─ <module>/                # habit-card, workout-logger, txn-form, ...
+│  │  ├─ ui/                      # button, card, dialog, input, chips, segmented, …
+│  │  ├─ motion/                  # SmoothScroll, Magnetic, Reveal, NumberTicker
+│  │  ├─ charts/                  # SVG heatmap, ring, line, column, bar list
+│  │  ├─ layout/                  # dock, more sheet, command palette, app header, section scope
+│  │  ├─ pwa/                     # service worker registration, offline outbox sync
+│  │  └─ <module>/                # habits, money, gym, learning, books, notes, journal, progress, horoscope, settings
 │  ├─ db/
-│  │  ├─ schema/                  # one file per module
-│  │  ├─ index.ts                 # pg pool + drizzle client
-│  │  └─ seed.ts                  # demo data
+│  │  ├─ schema/                  # one file per module + enums.ts
+│  │  └─ index.ts                 # pg pool + drizzle client (connects on first use)
 │  ├─ server/
 │  │  ├─ actions/                 # server actions per module
-│  │  └─ queries/                 # read functions per module
+│  │  ├─ queries/                 # reads per module
+│  │  ├─ astro/                   # Swiss Ephemeris wrapper
+│  │  ├─ progress.ts  xp.ts       # progress snapshot, XP ledger
+│  │  ├─ reminders.ts  push.ts    # scheduler, web push
+│  │  ├─ export-format.ts         # export format + import validation
+│  │  └─ data-transfer.ts  login-throttle.ts  …
 │  ├─ lib/
-│  │  ├─ progress/                # xp.ts, levels.ts, streaks.ts, life-score.ts,
-│  │  │                           # achievements.ts, insights.ts
-│  │  ├─ fitness.ts               # 1RM, volume, PR detection
-│  │  ├─ money.ts                 # balances, savings rate, safe-to-spend
+│  │  ├─ auth/                    # jwt, session cookie, DAL
+│  │  ├─ progress/                # levels, life score, achievements, goals, modules
+│  │  ├─ habits/  money/  astro/  offline/
 │  │  ├─ validators/              # zod schemas
-│  │  └─ utils.ts
-│  └─ proxy.ts                  # optimistic auth redirect (Next 16 "middleware")
+│  │  └─ dates.ts  fitness.ts  reminders.ts  growth.ts  utils.ts
+│  ├─ proxy.ts                    # quick auth redirect (Next 16 "middleware"); pages re-check
+│  └─ instrumentation.ts          # in-process reminder scheduler
+├─ public/sw.js                   # service worker: offline pages, push, notification clicks
 ├─ drizzle/                       # migrations
-├─ tests/                         # vitest + playwright
-├─ drizzle.config.ts
-└─ .env.local                     # DATABASE_URL, AUTH_SECRET, ...
+├─ scripts/migrate.mjs            # applies migrations (dev and Vercel build)
+├─ ephe/                          # Swiss Ephemeris data files
+├─ test/server-only-stub.ts       # tests sit next to the code (*.test.ts)
+└─ .env.local                     # see .env.example
 ```
 
 ---
@@ -298,6 +320,7 @@ track/
 - `SmoothScroll` (Lenis), `Cursor`, `Magnetic`, `PageTransition`, `Reveal`, `NumberTicker`.
 - App shell: sidebar, mobile nav, command palette skeleton.
 - Drizzle + Postgres setup, session auth, `proxy.ts` + DAL protected `(app)` routes.
+- *Later changes: the sidebar became the floating dock, the cursor was removed, SQLite moved to Postgres.*
 
 ### Phase 1 — Habits + Dashboard (Day 3–5) ✅ done
 - Habit CRUD, daily check-in, heatmap, streak logic (+ unit tests).
@@ -334,8 +357,9 @@ track/
 - Keyboard shortcuts, export/import, PWA (installable on phone).
 - Done: preferences (currency, kg/lb, week start, cursor, workout/learning/reading targets), account (name, password), JSON export/import, this-week vs last-week card, Monday summary notification, Year in Review, loading/error/404 pages. Weight goals stored in kg. Correlation insights live in the journal. Extra keyboard shortcuts beyond ⌘K not added.
 
-### Phase 7 — Ship (Day 27–28)
-- Playwright flows, Lighthouse pass, deploy to Vercel + Neon Postgres (moved off SQLite/Turso; migrations run in `vercel-build`).
+### Phase 7 — Ship (Day 27–28) — partly done
+- ✅ Deploy to Vercel + Neon Postgres (moved off SQLite/Turso; migrations run in `vercel-build`).
+- ☐ Playwright flows. ☐ Lighthouse pass.
 
 ---
 
@@ -356,14 +380,23 @@ track/
 - Reading from classical rules (Chandrabala, Tarabala, Chandrashtama, Rikta tithi, Sade Sati, Jupiter), week-ahead scores,
   module suggestions, dashboard card and a 07:00 notification. Validated against Sankrantis, Purnima and known 2026 transits.
 
+## 8d. Security hardening ✅ done (December 2026)
+- Sign-up locked to `OWNER_EMAIL` (required in production); check-and-create made atomic.
+- Login throttling in Postgres: 10 failures per IP, 30 per email, per 15 minutes.
+- Session revocation: `session_version` on users; a password change signs out other devices.
+- Every update/delete filters on `userId` itself, not only after an ownership check; a test enforces it.
+- Import: 50 MB limit counted on the bytes received; full schema validation, including references between rows.
+- Reminder and notification links restricted to pages of the app (also in the service worker).
+
 ## 9. Quality Checklist
-- [ ] Streak / XP / budget math covered by unit tests (timezones, week boundaries, month rollover).
+- [x] Streak / XP / budget math covered by unit tests (`src/lib/**/*.test.ts`).
+- [x] Data export and import work, and imports are validated before replacing anything.
+- [x] Lenis off on touch devices and with reduced motion; Motion respects reduced motion.
 - [ ] Every log action works in ≤ 2 clicks / via `⌘K`.
 - [ ] Optimistic UI on check-ins (instant feedback, rollback on error).
 - [ ] No layout shift on theme switch; no hydration flashes.
-- [ ] Cursor & Lenis disabled on touch / reduced motion.
-- [ ] WCAG contrast AA in both themes (easy with pure B&W).
-- [ ] Data export works before anything else gets complex — your data is yours.
+- [ ] WCAG contrast AA in all three themes.
+- [ ] End-to-end tests of the main flows (Playwright).
 
 ---
 
@@ -371,5 +404,5 @@ track/
 - AI weekly review (summarise your week, suggest focus).
 - Apple Health / Google Fit import for steps & sleep.
 - Bank SMS / CSV statement import for transactions.
-- Widgets / PWA push reminders for habits.
-- Shareable achievement cards (B&W poster style).
+- Home-screen widgets.
+- Shareable achievement cards.

@@ -1,7 +1,9 @@
 # track.
 
-A minimal black & white tracker for habits, money, gym, learning, books, notes and life.
-See [PLAN.md](PLAN.md) for the full roadmap.
+A calm, private tracker for habits, money, gym, learning, books, notes, journal and a Vedic horoscope,
+with a progress engine (XP, levels, streaks, achievements) on top. Warm neutral themes with one soft tint
+per section. One owner account per deployment.
+See [PLAN.md](PLAN.md) for the design, data model and roadmap.
 
 ## Setup
 
@@ -15,9 +17,35 @@ pnpm dev
 You need a Postgres database. Locally, `createdb track` and use `DATABASE_URL=postgres://localhost:5432/track`,
 or point `DATABASE_URL` at a free [Neon](https://neon.tech) database (use a separate Neon branch from production).
 
-Open http://localhost:3000 — the first visit creates your (single, private) account.
+Open http://localhost:3000. With no account yet, the login page creates the owner account. In development any email
+works; set `OWNER_EMAIL` to restrict it, as production requires (see *Accounts and security*).
 
-### Sign-up and sign-in protection
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `pnpm dev` | Start the dev server |
+| `pnpm build` / `pnpm start` | Production build / serve |
+| `pnpm test` | Run the tests (Vitest) |
+| `pnpm typecheck` / `pnpm lint` | Type and lint checks |
+| `pnpm db:generate` | Generate a migration after editing `src/db/schema` |
+| `pnpm db:migrate` | Apply migrations (`scripts/migrate.mjs`) |
+| `pnpm db:studio` | Browse the database |
+
+## Tests
+
+`pnpm test` needs no database or environment: tests that touch Postgres run the real migrations against an
+in-process Postgres ([PGlite](https://pglite.dev)). Tests sit next to the code they cover (`*.test.ts`); the
+database ones are `*.integration.test.ts` plus `src/server/actions/auth.test.ts` and `src/lib/auth/dal.test.ts`.
+`src/server/scoped-writes.test.ts` fails if an update or delete on a per-user table doesn't filter on `userId`.
+
+## Stack
+
+Next.js 16 (App Router, React 19, server actions) · Tailwind v4 · Radix primitives · Drizzle + Postgres (Neon on Vercel) ·
+jose sessions + bcrypt · Zod · Motion · Lenis · cmdk · Tiptap · web-push · Swiss Ephemeris (`sweph`) for the horoscope.
+Charts are hand-written SVG (`src/components/charts`).
+
+## Accounts and security
 
 - **Owner account.** Only one account can exist. In production, sign-up is refused unless `OWNER_EMAIL` is set,
   and then only that email can create it, so a stranger can't claim a fresh deploy before you do.
@@ -26,30 +54,27 @@ Open http://localhost:3000 — the first visit creates your (single, private) ac
   or 30 for one email from anywhere, within 15 minutes, logins are refused until the window passes, even with the
   right password. Devices already signed in are unaffected. The IP comes from `X-Forwarded-For`, which Vercel sets;
   self-hosted without a reverse proxy, a client can fake it, and only the per-email limit applies.
+- **Sessions.** A signed cookie, valid for 30 days. `src/proxy.ts` only checks the signature, to redirect quickly;
+  pages, server actions and API routes also check it against the database (`src/lib/auth/dal.ts`).
 - **Password change signs out other devices.** Each session cookie carries the user's `session_version`; changing the
   password bumps it, so every other cookie stops working on its next request, while the device that changed it stays signed in.
+- **Per-user data.** Every query and write filters on the signed-in user's id, including writes that follow an
+  ownership check (enforced by a test, see *Tests*).
 
-## Scripts
+## Your data: export and import
 
-| Script | What it does |
-|---|---|
-| `pnpm dev` | Start the dev server |
-| `pnpm build` / `pnpm start` | Production build / serve |
-| `pnpm typecheck` / `pnpm lint` | Type and lint checks |
-| `pnpm db:generate` | Generate a migration after editing `src/db/schema` |
-| `pnpm db:migrate` | Apply migrations |
-| `pnpm db:studio` | Browse the database |
-
-## Stack
-
-Next.js 16 (App Router) · Tailwind v4 · Drizzle + Postgres (Neon on Vercel) ·
-jose sessions · Motion · Lenis · cmdk · Swiss Ephemeris (`sweph`) for the horoscope.
+Settings → *Your data* downloads everything as one JSON file, and imports such a file, replacing all current data.
+An import is checked before anything is deleted (`src/server/export-format.ts`): at most 50 MB, every row against
+its table's schema (types, allowed values, dates, JSON shapes) and settings, and every reference between rows must
+point at a row in the same file. A bad file is refused with a list of what's wrong. On Vercel, request bodies are
+capped at 4.5 MB, so larger exports can only be imported on a self-hosted server.
 
 ## Horoscope
 
 The Vedic horoscope uses the Swiss Ephemeris through the `sweph` native addon (built during `pnpm install`;
 allowed in `pnpm-workspace.yaml`). The ephemeris files live in `/ephe` and are bundled with the server build.
-The Swiss Ephemeris is licensed under the AGPL (or a commercial licence from Astrodienst).
+The Swiss Ephemeris is licensed under the AGPL (or a commercial licence from Astrodienst). If people other than
+you can use your deployment, check what the AGPL requires of you first.
 
 ## Mobile app & notifications
 
@@ -57,9 +82,12 @@ Track is an installable PWA built for phones and tablets.
 
 - **Install:** open Settings → "Install the app". Android/desktop get an install button;
   on iPhone/iPad use Safari → Share → *Add to Home Screen* (needed for notifications on iOS 16.4+).
+- **Offline:** pages you've opened before still load offline. Habit check-ins and new transactions made offline are
+  queued and sent when you're back online.
 - **Notifications:** Settings → Notifications → *Turn on* (once per device), then add reminders
   there or on any habit's page. Reminders fire at your local time and are skipped when the
-  thing is already done. Tapping one opens the right screen; habit reminders have a *Mark done* button on Android.
+  thing is already done. Tapping one opens the right screen (only ever a page of the app);
+  habit reminders have a *Mark done* button on Android.
 
 ### Requirements
 
@@ -84,8 +112,8 @@ Node.js Version). The `engines.node` entry in `package.json` also pins new
 deployments to that runtime. Keep the function runtime on Node.js, not Edge.
 
 1. In the Vercel project: **Storage → Create Database → Neon (Postgres)** and connect it to the project.
-   That adds `DATABASE_URL` for you. The build runs `drizzle-kit migrate` (the `vercel-build` script), so tables are
-   created and updated automatically on every deploy.
+   That adds `DATABASE_URL` for you. The build (`vercel-build`) runs `scripts/migrate.mjs` before `next build`,
+   so tables are created and updated automatically on every deploy. It prefers Neon's unpooled URL when present.
 2. In the project settings add `SESSION_SECRET`, `OWNER_EMAIL` (needed to create the account),
    `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET` and `DISABLE_REMINDER_SCHEDULER=1`.
 3. Point an external cron service at `/api/cron/reminders` every minute (see *Scheduling*); Vercel's free cron runs at most once a day.
