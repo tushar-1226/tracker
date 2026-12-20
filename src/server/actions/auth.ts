@@ -63,7 +63,7 @@ export async function login(
       return { message: "Wrong email or password", values };
     }
     await clearLoginFailures(keys);
-    await createSession(user.id);
+    await createSession(user.id, user.sessionVersion);
   } catch (e) {
     console.error("login failed:", e);
     return { message: TRY_AGAIN, values };
@@ -95,7 +95,7 @@ export async function signup(
       return user.id;
     });
     if (!userId) return { message: "An account already exists. Log in instead.", values };
-    await createSession(userId);
+    await createSession(userId, 0);
   } catch (e) {
     if (isUniqueViolation(e)) return { message: "An account with this email already exists. Log in instead.", values };
     console.error("signup failed:", e);

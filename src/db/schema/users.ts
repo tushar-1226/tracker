@@ -35,6 +35,8 @@ export const users = pgTable("users", {
     .notNull()
     .default({}),
   xp: integer("xp").notNull().default(0),
+  /** Bumped on password change; session cookies issued at an older version stop working. */
+  sessionVersion: integer("session_version").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

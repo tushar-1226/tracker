@@ -26,6 +26,8 @@ Open http://localhost:3000 — the first visit creates your (single, private) ac
   or 30 for one email from anywhere, within 15 minutes, logins are refused until the window passes, even with the
   right password. Devices already signed in are unaffected. The IP comes from `X-Forwarded-For`, which Vercel sets;
   self-hosted without a reverse proxy, a client can fake it, and only the per-email limit applies.
+- **Password change signs out other devices.** Each session cookie carries the user's `session_version`; changing the
+  password bumps it, so every other cookie stops working on its next request, while the device that changed it stays signed in.
 
 ## Scripts
 

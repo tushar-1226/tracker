@@ -7,21 +7,39 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { SESSION_COOKIE, decrypt } from "./jwt";
 
-/** Verifies the session cookie; redirects to /login when missing or invalid. */
-export const verifySession = cache(async () => {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const session = await decrypt(token);
-  if (!session?.userId) redirect("/login");
-  return { userId: session.userId };
+/**
+ * Reads the session cookie and checks it against the database, once per request. A cookie is `stale`
+ * when it is correctly signed but no longer valid: the password changed after it was issued, or the
+ * user is gone.
+ */
+const loadSession = cache(async () => {
+  const session = await decrypt((await cookies()).get(SESSION_COOKIE)?.value);
+  if (!session?.userId) return { user: null, stale: false };
+  const row = await db.query.users.findFirst({
+    where: eq(users.id, session.userId),
+    columns: { id: true, name: true, email: true, settings: true, xp: true, createdAt: true, sessionVersion: true },
+  });
+  if (!row || row.sessionVersion !== (session.v ?? 0)) return { user: null, stale: true };
+  const { id, name, email, settings, xp, createdAt } = row;
+  return { user: { id, name, email, settings, xp, createdAt }, stale: false };
 });
 
-export const getCurrentUser = cache(async () => {
-  const { userId } = await verifySession();
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    columns: { id: true, name: true, email: true, settings: true, xp: true, createdAt: true },
-  });
-  // Valid cookie, but the user is gone: clear it first, or /login would bounce straight back here.
-  if (!user) redirect("/api/session/clear");
+async function requireUser() {
+  const { user, stale } = await loadSession();
+  // The proxy only checks the signature, so it would bounce a stale cookie from /login straight back
+  // here, forever. /api/session/clear deletes it first.
+  if (!user) redirect(stale ? "/api/session/clear" : "/login");
   return user;
-});
+}
+
+/** Verifies the session; redirects to /login when there is none, or clears it when revoked. */
+export async function verifySession() {
+  return { userId: (await requireUser()).id };
+}
+
+export const getCurrentUser = requireUser;
+
+/** For route handlers, which answer 401 instead of redirecting: the signed-in user's id, or null. */
+export async function sessionUserId() {
+  return (await loadSession()).user?.id ?? null;
+}

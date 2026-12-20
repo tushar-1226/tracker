@@ -4,7 +4,8 @@ import { SignJWT, jwtVerify } from "jose";
 export const SESSION_COOKIE = "session";
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-export type SessionPayload = { userId: string };
+/** `v` is the user's session version when the cookie was issued (absent on cookies from before it existed: 0). */
+export type SessionPayload = { userId: string; v?: number };
 
 // Fail with a readable message instead of jose's "Zero-length key" when the variable is missing.
 // Checked on use rather than at import so a missing value can't break builds or unrelated pages.

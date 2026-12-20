@@ -15,6 +15,13 @@
       "when": 1797740000829,
       "tag": "0001_login_failures",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797740603131,
+      "tag": "0002_session_version",
+      "breakpoints": true
     }
   ]
 }

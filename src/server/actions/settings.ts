@@ -1,12 +1,13 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { createSession } from "@/lib/auth/session";
 import { CURRENCIES } from "@/lib/money/math";
 
 const prefsSchema = z
@@ -40,6 +41,12 @@ export async function changePassword(current: string, next: string) {
   const row = await db.query.users.findFirst({ where: eq(users.id, user.id), columns: { passwordHash: true } });
   if (!row || !(await bcrypt.compare(current, row.passwordHash))) return { error: "Current password is wrong" };
   if (next.length < 8) return { error: "New password needs at least 8 characters" };
-  await db.update(users).set({ passwordHash: await bcrypt.hash(next, 12) }).where(eq(users.id, user.id));
+  // Bumping the version signs out every other device; this one gets a fresh cookie at the new version.
+  const [{ sessionVersion }] = await db
+    .update(users)
+    .set({ passwordHash: await bcrypt.hash(next, 12), sessionVersion: sql`${users.sessionVersion} + 1` })
+    .where(eq(users.id, user.id))
+    .returning({ sessionVersion: users.sessionVersion });
+  await createSession(user.id, sessionVersion);
   return { ok: true };
 }
