@@ -17,6 +17,16 @@ or point `DATABASE_URL` at a free [Neon](https://neon.tech) database (use a sepa
 
 Open http://localhost:3000 — the first visit creates your (single, private) account.
 
+### Sign-up and sign-in protection
+
+- **Owner account.** Only one account can exist. In production, sign-up is refused unless `OWNER_EMAIL` is set,
+  and then only that email can create it, so a stranger can't claim a fresh deploy before you do.
+  In development `OWNER_EMAIL` is optional.
+- **Login throttling.** Wrong passwords are counted in Postgres (`login_failures`). After 10 failures from one IP,
+  or 30 for one email from anywhere, within 15 minutes, logins are refused until the window passes, even with the
+  right password. Devices already signed in are unaffected. The IP comes from `X-Forwarded-For`, which Vercel sets;
+  self-hosted without a reverse proxy, a client can fake it, and only the per-email limit applies.
+
 ## Scripts
 
 | Script | What it does |
@@ -74,6 +84,6 @@ deployments to that runtime. Keep the function runtime on Node.js, not Edge.
 1. In the Vercel project: **Storage → Create Database → Neon (Postgres)** and connect it to the project.
    That adds `DATABASE_URL` for you. The build runs `drizzle-kit migrate` (the `vercel-build` script), so tables are
    created and updated automatically on every deploy.
-2. In the project settings add `SESSION_SECRET`,
+2. In the project settings add `SESSION_SECRET`, `OWNER_EMAIL` (needed to create the account),
    `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET` and `DISABLE_REMINDER_SCHEDULER=1`.
 3. Point an external cron service at `/api/cron/reminders` every minute (see *Scheduling*); Vercel's free cron runs at most once a day.
