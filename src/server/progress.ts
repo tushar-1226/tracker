@@ -306,7 +306,7 @@ async function sync(s: ProgressSnapshot) {
     // Goals that reached their target.
     for (const g of s.goals) {
       if (g.completedAt === null && g.progress >= 1 && !(g.metric.type === "manual" && !g.milestones.length)) {
-        await tx.update(goals).set({ completedAt: new Date() }).where(eq(goals.id, g.id));
+        await tx.update(goals).set({ completedAt: new Date() }).where(and(eq(goals.id, g.id), eq(goals.userId, userId)));
         await grantXp(tx, userId, "goal", g.id, GOAL_XP);
         g.completedAt = Date.now();
       }

@@ -10,7 +10,7 @@ export async function applyHabitValue(userId: string, habit: Habit, date: string
   const habitId = habit.id;
   await db.transaction(async (tx) => {
     if (value === 0) {
-      await tx.delete(habitLogs).where(and(eq(habitLogs.habitId, habitId), eq(habitLogs.date, date)));
+      await tx.delete(habitLogs).where(and(eq(habitLogs.habitId, habitId), eq(habitLogs.userId, userId), eq(habitLogs.date, date)));
     } else {
       await tx
         .insert(habitLogs)

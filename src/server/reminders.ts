@@ -29,7 +29,7 @@ export async function runReminders(now = new Date()) {
 
     const skip = await alreadyDone(r.userId, r.kind, r.refId, clock.day);
     // Mark as handled either way so a skipped reminder isn't re-checked all evening.
-    await db.update(reminders).set({ lastSentDate: clock.day }).where(eq(reminders.id, r.id));
+    await db.update(reminders).set({ lastSentDate: clock.day }).where(and(eq(reminders.id, r.id), eq(reminders.userId, r.userId)));
     if (skip) continue;
 
     let body = r.body ?? undefined;

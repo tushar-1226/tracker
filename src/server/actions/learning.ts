@@ -41,7 +41,7 @@ export async function saveSkill(_s: FormState, fd: FormData): Promise<FormState>
   const id = fd.get("id");
   if (typeof id === "string" && id) {
     await ownSkill(userId, id);
-    await db.update(skills).set(parsed.data).where(eq(skills.id, id));
+    await db.update(skills).set(parsed.data).where(and(eq(skills.id, id), eq(skills.userId, userId)));
   } else {
     await db.insert(skills).values({ ...parsed.data, userId });
   }
@@ -52,7 +52,7 @@ export async function saveSkill(_s: FormState, fd: FormData): Promise<FormState>
 export async function archiveSkill(id: string) {
   const { userId } = await verifySession();
   await ownSkill(userId, id);
-  await db.update(skills).set({ archivedAt: new Date() }).where(eq(skills.id, id));
+  await db.update(skills).set({ archivedAt: new Date() }).where(and(eq(skills.id, id), eq(skills.userId, userId)));
   refresh();
 }
 

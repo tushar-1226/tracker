@@ -74,7 +74,7 @@ async function applyStatus(userId: string, book: { id: string; startedAt: string
         startedAt: status === "want" ? book.startedAt : (book.startedAt ?? today),
         finishedAt: status === "finished" ? (book.finishedAt ?? today) : null,
       })
-      .where(eq(books.id, book.id));
+      .where(and(eq(books.id, book.id), eq(books.userId, userId)));
     if (status === "finished") await grantXp(tx, userId, "book", book.id, BOOK_XP);
     else await revokeXp(tx, userId, "book", book.id);
   });
@@ -112,7 +112,7 @@ const detailsSchema = z.object({
 export async function updateBook(id: string, patch: z.input<typeof detailsSchema>) {
   const { userId } = await verifySession();
   await ownBook(userId, id);
-  await db.update(books).set(detailsSchema.parse(patch)).where(eq(books.id, id));
+  await db.update(books).set(detailsSchema.parse(patch)).where(and(eq(books.id, id), eq(books.userId, userId)));
   refresh();
 }
 
@@ -137,8 +137,8 @@ export async function logReading(id: string, mode: "add" | "page", value: number
   const existing = await db.query.readingLogs.findFirst({ where: and(eq(readingLogs.bookId, id), eq(readingLogs.date, day)) });
   const pages = Math.max(0, (existing?.pages ?? 0) + delta);
   if (existing) {
-    if (pages === 0) await db.delete(readingLogs).where(eq(readingLogs.id, existing.id));
-    else await db.update(readingLogs).set({ pages }).where(eq(readingLogs.id, existing.id));
+    if (pages === 0) await db.delete(readingLogs).where(and(eq(readingLogs.id, existing.id), eq(readingLogs.userId, userId)));
+    else await db.update(readingLogs).set({ pages }).where(and(eq(readingLogs.id, existing.id), eq(readingLogs.userId, userId)));
   } else if (pages > 0) {
     await db.insert(readingLogs).values({ userId, bookId: id, date: day, pages });
   }
@@ -172,9 +172,9 @@ export async function deleteBook(id: string) {
   await ownBook(userId, id);
   await db.transaction(async (tx) => {
     await revokeXp(tx, userId, "book", id);
-    await tx.delete(readingLogs).where(eq(readingLogs.bookId, id));
-    await tx.delete(highlights).where(eq(highlights.bookId, id));
-    await tx.delete(books).where(eq(books.id, id));
+    await tx.delete(readingLogs).where(and(eq(readingLogs.bookId, id), eq(readingLogs.userId, userId)));
+    await tx.delete(highlights).where(and(eq(highlights.bookId, id), eq(highlights.userId, userId)));
+    await tx.delete(books).where(and(eq(books.id, id), eq(books.userId, userId)));
   });
   redirect("/books");
 }

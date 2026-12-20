@@ -106,7 +106,7 @@ export async function setRecurringActive(id: string, active: boolean) {
   const nextDate = active
     ? occurrencesUntil(rule.startDate, rule.every, rule.nextDate, addDays(today, -1)).next
     : rule.nextDate;
-  await db.update(recurringRules).set({ active, nextDate }).where(eq(recurringRules.id, id));
+  await db.update(recurringRules).set({ active, nextDate }).where(and(eq(recurringRules.id, id), eq(recurringRules.userId, userId)));
   refresh();
 }
 
@@ -118,8 +118,8 @@ export async function deleteRecurring(id: string) {
       where: and(eq(recurringRules.id, id), eq(recurringRules.userId, userId)),
     });
     if (!rule) return;
-    await tx.update(transactions).set({ recurringId: null }).where(eq(transactions.recurringId, id));
-    await tx.delete(recurringRules).where(eq(recurringRules.id, id));
+    await tx.update(transactions).set({ recurringId: null }).where(and(eq(transactions.recurringId, id), eq(transactions.userId, userId)));
+    await tx.delete(recurringRules).where(and(eq(recurringRules.id, id), eq(recurringRules.userId, userId)));
   });
   refresh();
 }
@@ -235,7 +235,7 @@ export async function contributeToGoal(goalId: string, input: string, direction:
       await tx
         .update(savingsGoals)
         .set({ completedAt: reached ? new Date() : null })
-        .where(eq(savingsGoals.id, goalId));
+        .where(and(eq(savingsGoals.id, goalId), eq(savingsGoals.userId, userId)));
     }
   });
   refresh();

@@ -32,7 +32,7 @@ export async function saveHabit(_state: HabitFormState, formData: FormData): Pro
   const id = formData.get("id");
   if (typeof id === "string" && id) {
     await ownHabit(userId, id);
-    await db.update(habits).set(parsed.data).where(eq(habits.id, id));
+    await db.update(habits).set(parsed.data).where(and(eq(habits.id, id), eq(habits.userId, userId)));
   } else {
     const [{ last }] = await db
       .select({ last: max(habits.position) })
@@ -83,7 +83,7 @@ export async function setHabitArchived(id: string, archived: boolean) {
   await db
     .update(habits)
     .set({ archivedAt: archived ? new Date() : null })
-    .where(eq(habits.id, id));
+    .where(and(eq(habits.id, id), eq(habits.userId, userId)));
   refresh();
 }
 
@@ -93,8 +93,8 @@ export async function deleteHabit(id: string) {
   await ownHabit(userId, id);
   await db.transaction(async (tx) => {
     await revokeXpByPrefix(tx, userId, "habit", `${id}:`);
-    await tx.delete(habitLogs).where(eq(habitLogs.habitId, id));
-    await tx.delete(habits).where(eq(habits.id, id));
+    await tx.delete(habitLogs).where(and(eq(habitLogs.habitId, id), eq(habitLogs.userId, userId)));
+    await tx.delete(habits).where(and(eq(habits.id, id), eq(habits.userId, userId)));
   });
   redirect("/habits");
 }

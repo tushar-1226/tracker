@@ -85,7 +85,7 @@ export async function materializeRecurring(userId: string, today: Day) {
           )
           .onConflictDoNothing();
       }
-      await tx.update(recurringRules).set({ nextDate: next }).where(eq(recurringRules.id, rule.id));
+      await tx.update(recurringRules).set({ nextDate: next }).where(and(eq(recurringRules.id, rule.id), eq(recurringRules.userId, userId)));
     }
   });
 }

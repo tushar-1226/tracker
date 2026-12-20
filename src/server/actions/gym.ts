@@ -108,8 +108,8 @@ export async function saveWorkout(workoutId: string, payload: WorkoutPayload) {
   }
 
   await db.transaction(async (tx) => {
-    await tx.update(workouts).set({ name: data.name, note: data.note || null, date: data.date }).where(eq(workouts.id, workoutId));
-    await tx.delete(workoutSets).where(eq(workoutSets.workoutId, workoutId));
+    await tx.update(workouts).set({ name: data.name, note: data.note || null, date: data.date }).where(and(eq(workouts.id, workoutId), eq(workouts.userId, user.id)));
+    await tx.delete(workoutSets).where(and(eq(workoutSets.workoutId, workoutId), eq(workoutSets.userId, user.id)));
     const rows = data.exercises.flatMap((e, position) =>
       e.sets.map((s, setIndex) => ({
         workoutId,
@@ -163,7 +163,7 @@ export async function finishWorkout(workoutId: string) {
   await db
     .update(workouts)
     .set({ finishedAt: workout.finishedAt ?? now, durationMin: workout.durationMin ?? Math.min(600, Math.max(1, minutes)) })
-    .where(eq(workouts.id, workoutId));
+    .where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)));
   const prSetIds = await syncWorkoutXp(userId, workoutId);
   refresh();
   return { prSetIds, xp: XP.workout + (prSetIds.length ? XP.workoutPr : 0) };
@@ -175,8 +175,8 @@ export async function deleteWorkout(workoutId: string) {
   await db.transaction(async (tx) => {
     await revokeXp(tx, userId, "workout", workoutId);
     await revokeXp(tx, userId, "workout-pr", workoutId);
-    await tx.delete(workoutSets).where(eq(workoutSets.workoutId, workoutId));
-    await tx.delete(workouts).where(eq(workouts.id, workoutId));
+    await tx.delete(workoutSets).where(and(eq(workoutSets.workoutId, workoutId), eq(workoutSets.userId, userId)));
+    await tx.delete(workouts).where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)));
   });
   redirect("/gym");
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
 import { db } from "@/db";
 import { pushSubscriptions } from "@/db/schema";
@@ -48,6 +48,6 @@ export async function sendToUser(userId: string, payload: PushPayload) {
       }
     }),
   );
-  if (dead.length) await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, dead));
+  if (dead.length) await db.delete(pushSubscriptions).where(and(inArray(pushSubscriptions.id, dead), eq(pushSubscriptions.userId, userId)));
   return sent;
 }
