@@ -29,6 +29,13 @@
       "when": 1797744180496,
       "tag": "0003_money_bigint",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797744851860,
+      "tag": "0004_progress_sync_markers",
+      "breakpoints": true
     }
   ]
 }

@@ -58,6 +58,7 @@ export async function importUserData(userId: string, input: unknown) {
       .set({
         xp: file.user.xp,
         settings: { ...file.user.settings, timeZone: current?.settings.timeZone },
+        progressChangedAt: new Date(),
       })
       .where(eq(t.users.id, userId));
   });

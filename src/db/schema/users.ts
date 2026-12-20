@@ -37,6 +37,13 @@ export const users = pgTable("users", {
   xp: integer("xp").notNull().default(0),
   /** Bumped on password change; session cookies issued at an older version stop working. */
   sessionVersion: integer("session_version").notNull().default(0),
+  /**
+   * When the progress snapshot (XP, achievements, goals) was last synced, and when data last changed outside a
+   * server action (notification "Mark done", import, recurring transactions). Lets pages skip the snapshot when
+   * nothing can have changed; see syncProgressIfDue.
+   */
+  progressSyncedAt: timestamp("progress_synced_at", { withTimezone: true }),
+  progressChangedAt: timestamp("progress_changed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

@@ -1,5 +1,7 @@
 import "server-only";
 import { and, count, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { ACTION_HEADER } from "next/dist/client/components/app-router-headers";
+import { headers } from "next/headers";
 import { cache } from "react";
 import { db } from "@/db";
 import {
@@ -11,6 +13,7 @@ import {
   goalContributions,
   tils,
   transactions,
+  users,
   xpEvents,
   skills as skillsTable,
 } from "@/db/schema";
@@ -34,7 +37,7 @@ import { listEntries } from "@/server/queries/journal";
 import { listSessions } from "@/server/queries/learning";
 import { listAccounts } from "@/server/queries/money";
 import { getTimeZone } from "@/server/today";
-import { grantXp, revokeXp } from "@/server/xp";
+import { type XpGrant, adjustXp, grantXpMany, revokeXpMany } from "@/server/xp";
 
 const PAGES_PER_DAY = 20;
 const GOAL_XP = 200;
@@ -53,10 +56,10 @@ async function build() {
   const WEEKLY_WORKOUT_TARGET = user.settings.workoutTarget ?? 3;
   const since = addDays(today, -60);
 
-  const [habits, xpRows, workouts, history, library, sessions, skillRows, [{ tilCount }], bookData, entries, budgetRows, accounts, body, goalRows, milestones, savings] =
+  const [habits, xpRows, workouts, history, library, sessions, skillRows, [{ tilCount }], bookData, entries, budgetRows, accounts, body, goalRows, milestones, savings, unlocked] =
     await Promise.all([
       listHabits(user.id),
-      db.select({ source: xpEvents.source, amount: xpEvents.amount, createdAt: xpEvents.createdAt }).from(xpEvents).where(eq(xpEvents.userId, user.id)),
+      db.select({ source: xpEvents.source, sourceKey: xpEvents.sourceKey, amount: xpEvents.amount, createdAt: xpEvents.createdAt }).from(xpEvents).where(eq(xpEvents.userId, user.id)),
       listWorkouts(user.id),
       listDatedSets(user.id),
       listExercises(user.id),
@@ -74,6 +77,7 @@ async function build() {
         .select({ id: savingsGoals.id, name: savingsGoals.name, target: savingsGoals.target, saved: sql<number>`coalesce((select sum(${goalContributions.amount}) from ${goalContributions} where ${goalContributions.goalId} = ${savingsGoals.id}), 0)` })
         .from(savingsGoals)
         .where(eq(savingsGoals.userId, user.id)),
+      listUnlocked(user.id),
     ]);
 
   // ---------- Money aggregates ----------
@@ -266,60 +270,109 @@ async function build() {
       netWorth: netWorth / 100,
     },
     money: { totalLimit, budgetSpend, hasBudgetActivity: !!firstTxn[0]?.date, prevMonth, prevMonthBudgeted, prevMonthActive },
+    /** What sync() compares against: XP already granted ("source:key") and achievement tiers already unlocked. */
+    granted: new Set(xpRows.map((r) => `${r.source}:${r.sourceKey}`)),
+    unlocked,
   };
 }
 
 export type ProgressSnapshot = Awaited<ReturnType<typeof build>>;
 
-/** Writes derived state: budget XP, achievement unlocks, completed goals. Idempotent. */
+/**
+ * Writes derived state: budget XP, achievement unlocks, completed goals. Idempotent. Compares what should be
+ * granted with what already is (both in the snapshot), so when nothing changed it writes nothing; otherwise a few
+ * batched statements. (It used to grant or revoke every day and tier one statement at a time on every page load.)
+ */
 async function sync(s: ProgressSnapshot) {
   const userId = s.user.id;
   const month = monthOf(s.today);
+  const has = (source: string, key: string) => s.granted.has(`${source}:${key}`);
+  const grants: XpGrant[] = [];
+  const revokes: { source: string; sourceKey: string }[] = [];
+  const want = (source: string, key: string, amount: number, deserved: boolean) => {
+    if (deserved && !has(source, key)) grants.push({ source, sourceKey: key, amount });
+    if (!deserved && has(source, key)) revokes.push({ source, sourceKey: key });
+  };
+
+  // Budget: each finished day this month within the daily share, and last month overall.
+  if (s.money.totalLimit > 0 && s.money.hasBudgetActivity) {
+    const daily = s.money.totalLimit / daysInMonth(month);
+    for (const d of eachDay(monthRange(month).first, addDays(s.today, -1))) {
+      want("budget-day", d, BUDGET_DAY_XP, (s.money.budgetSpend.get(d) ?? 0) <= daily);
+    }
+    if (s.money.prevMonthActive) want("budget-month", s.money.prevMonth, BUDGET_MONTH_XP, s.money.prevMonthBudgeted <= s.money.totalLimit);
+  }
+
+  // Achievements: every tier reached gets a row (and XP) once.
+  const unlocked = new Set(s.unlocked.map((u) => `${u.key}:${u.tier}`));
+  const newTiers = ACHIEVEMENTS.flatMap((a) =>
+    Array.from({ length: tiersReached(a, s.metrics) }, (_, tier) => ({ key: a.key, tier })).filter((t) => !unlocked.has(`${t.key}:${t.tier}`)),
+  );
+
+  // Goals that reached their target.
+  const done = s.goals.filter((g) => g.completedAt === null && g.progress >= 1 && !(g.metric.type === "manual" && !g.milestones.length));
+
+  if (!grants.length && !revokes.length && !newTiers.length && !done.length) return;
 
   await db.transaction(async (tx) => {
-    // Budget: each finished day this month within the daily share, and last month overall.
-    if (s.money.totalLimit > 0 && s.money.hasBudgetActivity) {
-      const daily = s.money.totalLimit / daysInMonth(month);
-      for (const d of eachDay(monthRange(month).first, addDays(s.today, -1))) {
-        if ((s.money.budgetSpend.get(d) ?? 0) <= daily) await grantXp(tx, userId, "budget-day", d, BUDGET_DAY_XP);
-        else await revokeXp(tx, userId, "budget-day", d);
-      }
-      if (s.money.prevMonthActive) {
-        if (s.money.prevMonthBudgeted <= s.money.totalLimit) await grantXp(tx, userId, "budget-month", s.money.prevMonth, BUDGET_MONTH_XP);
-        else await revokeXp(tx, userId, "budget-month", s.money.prevMonth);
+    // Concurrent requests may sync the same change: the conflict guards and `returning` count each grant once.
+    if (newTiers.length) {
+      const inserted = await tx
+        .insert(achievementsUnlocked)
+        .values(newTiers.map((t) => ({ userId, ...t })))
+        .onConflictDoNothing()
+        .returning({ id: achievementsUnlocked.id, key: achievementsUnlocked.key, tier: achievementsUnlocked.tier, unlockedAt: achievementsUnlocked.unlockedAt, seenAt: achievementsUnlocked.seenAt });
+      for (const t of inserted) grants.push({ source: "achievement", sourceKey: `${t.key}:${t.tier}`, amount: TIER_XP[t.tier] });
+      s.unlocked.push(...inserted);
+    }
+    if (done.length) {
+      const completed = await tx
+        .update(goals)
+        .set({ completedAt: new Date() })
+        .where(and(eq(goals.userId, userId), inArray(goals.id, done.map((g) => g.id)), isNull(goals.completedAt)))
+        .returning({ id: goals.id });
+      for (const { id } of completed) {
+        grants.push({ source: "goal", sourceKey: id, amount: GOAL_XP });
+        s.goals.find((g) => g.id === id)!.completedAt = Date.now();
       }
     }
-
-    // Achievements: every tier reached gets a row (and XP) once.
-    for (const a of ACHIEVEMENTS) {
-      const reached = tiersReached(a, s.metrics);
-      for (let tier = 0; tier < reached; tier++) {
-        const inserted = await tx
-          .insert(achievementsUnlocked)
-          .values({ userId, key: a.key, tier })
-          .onConflictDoNothing()
-          .returning({ id: achievementsUnlocked.id });
-        if (inserted.length) await grantXp(tx, userId, "achievement", `${a.key}:${tier}`, TIER_XP[tier]);
-      }
-    }
-
-    // Goals that reached their target.
-    for (const g of s.goals) {
-      if (g.completedAt === null && g.progress >= 1 && !(g.metric.type === "manual" && !g.milestones.length)) {
-        await tx.update(goals).set({ completedAt: new Date() }).where(and(eq(goals.id, g.id), eq(goals.userId, userId)));
-        await grantXp(tx, userId, "goal", g.id, GOAL_XP);
-        g.completedAt = Date.now();
-      }
-    }
+    const added = await grantXpMany(tx, userId, grants);
+    const removed = await revokeXpMany(tx, userId, revokes);
+    await adjustXp(tx, userId, added - removed);
   });
+}
+
+/** Synced for today, with no outside change since? (Server actions are checked separately: see syncProgressIfDue.) */
+function isSynced(user: { progressSyncedAt: Date | null; progressChangedAt: Date | null }, tz: string, today: Day) {
+  const { progressSyncedAt: synced, progressChangedAt: changed } = user;
+  return !!synced && dayInTz(synced, tz) === today && !(changed && changed >= synced);
 }
 
 /** Snapshot of every module's progress for this request (synced once, shared by layout and pages). */
 export const getProgress = cache(async () => {
+  const started = new Date();
   const snapshot = await build();
   await sync(snapshot);
+  if (!isSynced(snapshot.user, snapshot.tz, snapshot.today)) {
+    // `started`, not now: a change made while this ran is newer, so the next page load syncs again.
+    const userId = snapshot.user.id;
+    await db.update(users).set({ progressSyncedAt: started }).where(eq(users.id, userId));
+  }
   return snapshot;
 });
+
+/**
+ * For the app layout: syncs progress only when something can have changed it, instead of building the whole
+ * snapshot (about 20 queries) on every page load. That is when this request is a server action (every mutation
+ * is one, and re-renders the layout), when data changed elsewhere (markProgressChanged), or when the day changed
+ * (yesterday's budget XP is final, streaks move on). Pages that show progress call getProgress themselves.
+ */
+export async function syncProgressIfDue() {
+  const user = await getCurrentUser();
+  const tz = await getTimeZone();
+  const isAction = (await headers()).has(ACTION_HEADER);
+  if (isAction || !isSynced(user, tz, todayIn(tz))) await getProgress();
+}
 
 export async function listUnlocked(userId: string) {
   return db

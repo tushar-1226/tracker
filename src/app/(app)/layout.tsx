@@ -6,13 +6,16 @@ import { TimezoneSync } from "@/components/layout/timezone-sync";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { OutboxSync } from "@/components/pwa/outbox-sync";
 import { AchievementToaster } from "@/components/progress/achievement-toaster";
-import { getProgress, listUnlocked } from "@/server/progress";
+import { levelFromXp } from "@/lib/progress/levels";
+import { listUnlocked, syncProgressIfDue } from "@/server/progress";
 import { getTimeZone } from "@/server/today";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [user, timeZone] = await Promise.all([getCurrentUser(), getTimeZone()]);
-  // Syncs XP, achievements and goals; re-runs after every mutation (refresh()).
-  const progress = await getProgress();
+  // Syncs XP, achievements and goals when anything can have changed them (every mutation re-renders this
+  // layout); otherwise skips the snapshot. The level comes straight from the stored XP total.
+  await syncProgressIfDue();
+  const level = levelFromXp(user.xp);
   const unseen = (await listUnlocked(user.id))
     .filter((u) => !u.seenAt)
     .sort((a, b) => a.unlockedAt.getTime() - b.unlockedAt.getTime() || a.tier - b.tier)
@@ -23,11 +26,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <SectionScope>
         <OutboxSync />
         <TimezoneSync serverTimeZone={timeZone} storedTimeZone={user.settings.timeZone} />
-        <AppHeader userName={user.name} level={progress.xp.overall.level} levelProgress={progress.xp.overall.progress} />
+        <AppHeader userName={user.name} level={level.level} levelProgress={level.progress} />
         <main className="min-h-dvh pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(8rem+env(safe-area-inset-bottom))]">
           <div className="mx-auto w-full max-w-6xl px-4 pt-6 md:px-8 md:pt-10">{children}</div>
         </main>
-        <Dock userName={user.name} level={progress.xp.overall.level} levelProgress={progress.xp.overall.progress} />
+        <Dock userName={user.name} level={level.level} levelProgress={level.progress} />
         <AchievementToaster unlocks={unseen} />
       </SectionScope>
     </CommandPaletteProvider>

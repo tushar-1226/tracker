@@ -4,6 +4,7 @@ import { habits, users } from "@/db/schema";
 import { sessionUserId } from "@/lib/auth/dal";
 import { isValidTimeZone, todayIn } from "@/lib/dates";
 import { applyHabitValue } from "@/server/habit-core";
+import { markProgressChanged } from "@/server/progress-changed";
 
 /** "Mark done" from a notification action. Uses the session cookie the service worker sends. */
 export async function POST(_req: Request, ctx: RouteContext<"/api/habits/[id]/done">) {
@@ -18,5 +19,6 @@ export async function POST(_req: Request, ctx: RouteContext<"/api/habits/[id]/do
   const today = todayIn(tz && isValidTimeZone(tz) ? tz : "UTC");
 
   await applyHabitValue(userId, habit, today, Math.max(1, habit.target));
+  await markProgressChanged(userId);
   return Response.json({ ok: true, name: habit.name });
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, ilike, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { markProgressChanged } from "@/server/progress-changed";
 import {
   accounts,
   budgets,
@@ -65,9 +66,11 @@ export async function materializeRecurring(userId: string, today: Day) {
   if (!due.length) return;
 
   await db.transaction(async (tx) => {
+    let created = false;
     for (const rule of due) {
       const { dates, next } = occurrencesUntil(rule.startDate, rule.every, rule.nextDate, today);
       if (dates.length) {
+        created = true;
         await tx
           .insert(transactions)
           .values(
@@ -87,6 +90,8 @@ export async function materializeRecurring(userId: string, today: Day) {
       }
       await tx.update(recurringRules).set({ nextDate: next }).where(and(eq(recurringRules.id, rule.id), eq(recurringRules.userId, userId)));
     }
+    // Made during a page load, not a server action: new spending can change budget XP.
+    if (created) await markProgressChanged(userId, tx);
   });
 }
 
