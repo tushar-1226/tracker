@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useServerInsertedHTML } from "next/navigation";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 export const THEMES = ["white", "dark", "brown"] as const;
 export type Theme = (typeof THEMES)[number];
@@ -66,7 +67,25 @@ export function useTheme() {
 }
 
 /**
- * Runs in <head> before first paint (rendered by the server layout, so React never executes it on the
- * client) to apply the saved theme and avoid a flash of the wrong one.
+ * Runs in <head> before first paint to apply the saved theme and avoid a flash of the wrong one. Inserted by
+ * ThemeScript, not written as a <script> in JSX: React warns in development about a script rendered by a
+ * component, since it never runs on the client (it only needs to run on the initial document).
  */
-export const THEME_SCRIPT = `try{var t=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(t!=="dark"&&t!=="brown")t="white";var r=document.documentElement;r.classList.remove("white","dark","brown");r.classList.add(t);r.style.colorScheme=t==="white"?"light":"dark"}catch(e){}`;
+const THEME_SCRIPT = `try{var t=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(t!=="dark"&&t!=="brown")t="white";var r=document.documentElement;r.classList.remove("white","dark","brown");r.classList.add(t);r.style.colorScheme=t==="white"?"light":"dark"}catch(e){}`;
+
+/**
+ * Puts THEME_SCRIPT into the server-rendered HTML once (useServerInsertedHTML runs on every flush, hence the
+ * ref), as the Next.js docs suggest for a theme script. Render it before anything that can suspend, or the
+ * script lands in <body> instead of <head>. Also re-applies the theme on mount: in development, Strict Mode's
+ * remount resets <html>'s class to the JSX value, dropping the one the script set (a no-op in production).
+ */
+export function ThemeScript() {
+  const inserted = useRef(false);
+  useServerInsertedHTML(() => {
+    if (inserted.current) return null;
+    inserted.current = true;
+    return <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />;
+  });
+  useLayoutEffect(() => applyTheme(read()), []);
+  return null;
+}
