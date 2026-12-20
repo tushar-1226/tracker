@@ -1,8 +1,11 @@
-import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { ACCOUNT_TYPES, CATEGORY_KINDS, REPEAT_EVERY, TXN_TYPES } from "./enums";
 import { users } from "./users";
 
-// All amounts are integers in minor units (paise) to avoid float rounding.
+// All amounts are integers in minor units (paise) to avoid float rounding. They are bigint: an integer column tops
+// out at 2,147,483,647 paise (about ₹2.15 crore), less than a home or a loan. Read as JS numbers, exact up to
+// 2^53; parseAmount caps a single amount at 1e13 paise (₹1,000 crore).
+const money = (name: string) => bigint(name, { mode: "number" });
 
 export type { CategoryKind } from "./enums";
 
@@ -25,7 +28,7 @@ export const accounts = pgTable("accounts", {
   name: text("name").notNull(),
   type: text("type", { enum: ACCOUNT_TYPES }).notNull().default("bank"),
   /** Signed: negative for money owed (cards, loans). */
-  openingBalance: integer("opening_balance").notNull().default(0),
+  openingBalance: money("opening_balance").notNull().default(0),
   position: integer("position").notNull().default(0),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -45,7 +48,7 @@ export const recurringRules = pgTable("recurring_rules", {
   id: id(),
   userId: owner(),
   type: text("type", { enum: TXN_TYPES }).notNull(),
-  amount: integer("amount").notNull(),
+  amount: money("amount").notNull(),
   accountId: text("account_id")
     .notNull()
     .references(() => accounts.id, { onDelete: "cascade" }),
@@ -68,7 +71,7 @@ export const transactions = pgTable(
     userId: owner(),
     type: text("type", { enum: TXN_TYPES }).notNull(),
     /** Always positive; `type` gives the direction. */
-    amount: integer("amount").notNull(),
+    amount: money("amount").notNull(),
     accountId: text("account_id")
       .notNull()
       .references(() => accounts.id, { onDelete: "cascade" }),
@@ -98,7 +101,7 @@ export const budgets = pgTable(
     categoryId: text("category_id")
       .notNull()
       .references(() => categories.id, { onDelete: "cascade" }),
-    amount: integer("amount").notNull(),
+    amount: money("amount").notNull(),
   },
   (t) => [uniqueIndex("budgets_category_uq").on(t.categoryId)],
 );
@@ -108,7 +111,7 @@ export const savingsGoals = pgTable("savings_goals", {
   userId: owner(),
   name: text("name").notNull(),
   icon: text("icon").notNull().default("piggy-bank"),
-  target: integer("target").notNull(),
+  target: money("target").notNull(),
   deadline: text("deadline"),
   completedAt: timestamp("completed_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -123,7 +126,7 @@ export const goalContributions = pgTable(
       .references(() => savingsGoals.id, { onDelete: "cascade" }),
     userId: owner(),
     /** Negative to withdraw. */
-    amount: integer("amount").notNull(),
+    amount: money("amount").notNull(),
     date: text("date").notNull(),
   },
   (t) => [index("goal_contributions_goal_idx").on(t.goalId)],

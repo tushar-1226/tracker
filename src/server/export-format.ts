@@ -106,6 +106,9 @@ function columnSchema(table: string, col: Column): z.ZodType {
     case "PgInteger":
       s = z.int().min(INT4.min).max(INT4.max);
       break;
+    case "PgBigInt53": // money in paise; z.int() keeps it a safe (exact) JS integer
+      s = z.int();
+      break;
     case "PgDoublePrecision":
       s = z.number();
       break;

@@ -67,7 +67,10 @@ describe("parseExportFile", () => {
     const base = { id: "tx2", type: "expense", accountId: "acc1", date: "2026-11-02" };
     expect(problem(withRow("transactions", { ...base, amount: "250" }))).toMatch(/transactions\[2\]\.amount: .*expected number, received string/);
     expect(problem(withRow("transactions", { ...base, amount: 1.5 }))).toMatch(/transactions\[2\]\.amount/);
-    expect(problem(withRow("transactions", { ...base, amount: 2 ** 31 }))).toMatch(/transactions\[2\]\.amount/);
+    // Money is bigint: ₹3 crore is fine; beyond exact JS integers is not.
+    expect(problem(withRow("transactions", { ...base, amount: 3_00_00_000_00 }))).toBeNull();
+    expect(problem(withRow("transactions", { ...base, amount: 2 ** 53 }))).toMatch(/transactions\[2\]\.amount/);
+    expect(problem(withRow("habits", { id: "h2", name: "x", type: "check", startDate: "2026-10-01", frequency: { kind: "daily" }, position: 2 ** 31 }))).toMatch(/habits\[2\]\.position/);
     expect(problem(withRow("transactions", { ...base, amount: 1, type: "gift" }))).toMatch(/transactions\[2\]\.type: .*"income"\|"expense"\|"transfer"/);
     expect(problem(withRow("transactions", { ...base, amount: 1, date: "2026-13-01" }))).toMatch(/transactions\[2\]\.date: expected a date like/);
     expect(problem(withRow("transactions", { ...base, amount: 1, createdAt: "yesterday" }))).toMatch(/transactions\[2\]\.createdAt/);

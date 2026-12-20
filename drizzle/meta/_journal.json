@@ -22,6 +22,13 @@
       "when": 1797740603131,
       "tag": "0002_session_version",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797744180496,
+      "tag": "0003_money_bigint",
+      "breakpoints": true
     }
   ]
 }
