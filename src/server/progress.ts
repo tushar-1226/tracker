@@ -36,6 +36,7 @@ import { listHabits } from "@/server/queries/habits";
 import { listEntries } from "@/server/queries/journal";
 import { listSessions } from "@/server/queries/learning";
 import { listAccounts } from "@/server/queries/money";
+import type { SummaryHistory } from "@/server/summary";
 import { getTimeZone } from "@/server/today";
 import { type XpGrant, adjustXp, grantXpMany, revokeXpMany } from "@/server/xp";
 
@@ -272,7 +273,10 @@ async function build() {
     money: { totalLimit, budgetSpend, hasBudgetActivity: !!firstTxn[0]?.date, prevMonth, prevMonthBudgeted, prevMonthActive },
     /** What sync() compares against: XP already granted ("source:key") and achievement tiers already unlocked. */
     granted: new Set(xpRows.map((r) => `${r.source}:${r.sourceKey}`)),
+    /** Unlocked achievement tiers, including any this request's sync() added: use instead of listUnlocked. */
     unlocked,
+    /** The lists loaded above, for pages that need them too (the dashboard, its weekly summaries). */
+    summaryHistory: { habits, workouts, history, library, sessions, bookData, entries, xpRows } satisfies SummaryHistory,
   };
 }
 
@@ -366,12 +370,13 @@ export const getProgress = cache(async () => {
  * snapshot (about 20 queries) on every page load. That is when this request is a server action (every mutation
  * is one, and re-renders the layout), when data changed elsewhere (markProgressChanged), or when the day changed
  * (yesterday's budget XP is final, streaks move on). Pages that show progress call getProgress themselves.
+ * Returns the snapshot when it built one, so the caller can reuse its data.
  */
-export async function syncProgressIfDue() {
+export async function syncProgressIfDue(): Promise<ProgressSnapshot | null> {
   const user = await getCurrentUser();
   const tz = await getTimeZone();
   const isAction = (await headers()).has(ACTION_HEADER);
-  if (isAction || !isSynced(user, tz, todayIn(tz))) await getProgress();
+  return isAction || !isSynced(user, tz, todayIn(tz)) ? getProgress() : null;
 }
 
 export async function listUnlocked(userId: string) {

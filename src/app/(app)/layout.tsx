@@ -14,9 +14,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [user, timeZone] = await Promise.all([getCurrentUser(), getTimeZone()]);
   // Syncs XP, achievements and goals when anything can have changed them (every mutation re-renders this
   // layout); otherwise skips the snapshot. The level comes straight from the stored XP total.
-  await syncProgressIfDue();
+  const synced = await syncProgressIfDue();
   const level = levelFromXp(user.xp);
-  const unseen = (await listUnlocked(user.id))
+  const unseen = (synced?.unlocked ?? (await listUnlocked(user.id)))
     .filter((u) => !u.seenAt)
     .sort((a, b) => a.unlockedAt.getTime() - b.unlockedAt.getTime() || a.tier - b.tier)
     .map(({ id, key, tier }) => ({ id, key, tier }));

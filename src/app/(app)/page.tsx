@@ -12,41 +12,48 @@ import { getCurrentUser } from "@/lib/auth/dal";
 import { computeStats } from "@/lib/habits/stats";
 import { logMap } from "@/lib/habits/view";
 import { levelFromXp } from "@/lib/progress/levels";
-import { listHabits } from "@/server/queries/habits";
 import { spentOn } from "@/server/queries/money";
-import { listWorkouts } from "@/server/queries/gym";
-import { listSessions } from "@/server/queries/learning";
-import { listBooks } from "@/server/queries/books";
 import { startOfWeek, addDays } from "@/lib/dates";
 import { formatMoney } from "@/lib/money/math";
 import { getToday } from "@/server/today";
-import { getProgress, listUnlocked } from "@/server/progress";
+import { getProgress } from "@/server/progress";
 import { LifeBreakdown } from "@/components/progress/life-breakdown";
 import { RecentAchievements } from "@/components/progress/recent-achievements";
 import { WeekCompare } from "@/components/progress/week-compare";
 import { TodaySkyCard } from "@/components/horoscope/today-sky-card";
 import { getHoroscope } from "@/server/horoscope";
-import { getPeriodSummary } from "@/server/summary";
+import { getPeriodSummaries } from "@/server/summary";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   const today = await getToday();
-  const [habits, spentToday, workouts, sessions, library] = await Promise.all([
-    listHabits(user.id),
+  const weekStartsOn = user.settings.weekStartsOn ?? 1;
+  const weekStart = startOfWeek(today, weekStartsOn);
+
+  // One batch. The progress snapshot loads the habits, workouts, sessions and books this page shows, and the
+  // weekly summaries reuse them instead of loading the full history twice more; their money queries start now.
+  const progressSnapshot = getProgress();
+  const [snapshot, spentToday, [thisWeek, lastWeek]] = await Promise.all([
+    progressSnapshot,
     spentOn(user.id, today),
-    listWorkouts(user.id),
-    listSessions(user.id),
-    listBooks(user.id),
+    getPeriodSummaries(
+      user.id,
+      user.settings,
+      [
+        [weekStart, today],
+        [addDays(weekStart, -7), addDays(weekStart, -1)],
+      ],
+      progressSnapshot.then((p) => p.summaryHistory),
+    ),
   ]);
+  const { habits, workouts, sessions, bookData: library } = snapshot.summaryHistory;
   const studyToday = sessions.filter((s) => s.date === today).reduce((sum, s) => sum + s.minutes, 0);
   const pagesToday = library.logs.filter((l) => l.date === today).reduce((sum, l) => sum + l.pages, 0);
   const readingNow = library.books.find((b) => b.status === "reading");
   const currency = user.settings.currency ?? "INR";
   const { level, current, needed, progress } = levelFromXp(user.xp);
-  const weekStartsOn = user.settings.weekStartsOn ?? 1;
-  const weekStart = startOfWeek(today, weekStartsOn);
   const workoutsThisWeek = workouts.filter((w) => w.finishedAt && w.date >= weekStart && w.date <= addDays(weekStart, 6)).length;
   const trainedToday = workouts.some((w) => w.finishedAt && w.date === today);
   const workoutTarget = user.settings.workoutTarget ?? 3;
@@ -57,13 +64,8 @@ export default async function DashboardPage() {
     .map((i) => ({ name: i.habit.name, ...computeStats(i.habit, i.logs, today, weekStartsOn) }))
     .sort((a, b) => b.current - a.current)[0];
 
-  const [snapshot, thisWeek, lastWeek] = await Promise.all([
-    getProgress(),
-    getPeriodSummary(user.id, weekStart, today),
-    getPeriodSummary(user.id, addDays(weekStart, -7), addDays(weekStart, -1)),
-  ]);
   const lifeScore = snapshot.life.today ?? 0;
-  const unlocked = (await listUnlocked(user.id)).sort((a, b) => b.unlockedAt.getTime() - a.unlockedAt.getTime()).slice(0, 3);
+  const unlocked = [...snapshot.unlocked].sort((a, b) => b.unlockedAt.getTime() - a.unlockedAt.getTime()).slice(0, 3);
 
   return (
     <>

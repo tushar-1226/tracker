@@ -6,17 +6,16 @@ import { xpEvents } from "@/db/schema";
 import { addDays, startOfWeek } from "@/lib/dates";
 import { levelFromXp } from "@/lib/progress/levels";
 import { MODULES } from "@/lib/progress/modules";
-import { getProgress, listUnlocked } from "@/server/progress";
+import { getProgress } from "@/server/progress";
 
 export const metadata: Metadata = { title: "Progress" };
 
 export default async function ProgressPage() {
   const p = await getProgress();
   const weekStartsOn = p.user.settings.weekStartsOn ?? 1;
-  const [unlockedRows, recent] = await Promise.all([
-    listUnlocked(p.user.id),
-    db.select({ source: xpEvents.source, amount: xpEvents.amount, createdAt: xpEvents.createdAt }).from(xpEvents).where(eq(xpEvents.userId, p.user.id)).orderBy(desc(xpEvents.createdAt)).limit(15),
-  ]);
+  const unlockedRows = p.unlocked;
+  // After getProgress, so XP its sync just granted is listed.
+  const recent = await db.select({ source: xpEvents.source, amount: xpEvents.amount, createdAt: xpEvents.createdAt }).from(xpEvents).where(eq(xpEvents.userId, p.user.id)).orderBy(desc(xpEvents.createdAt)).limit(15);
   const unlocked: Record<string, number> = {};
   for (const u of unlockedRows) unlocked[u.key] = Math.max(unlocked[u.key] ?? 0, u.tier + 1);
 

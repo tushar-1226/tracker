@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { categories, transactions, users, xpEvents } from "@/db/schema";
+import { type UserSettings, categories, transactions, users, xpEvents } from "@/db/schema";
 import { type Day, eachDay } from "@/lib/dates";
 import { isComplete, setVolume, toDisplayWeight } from "@/lib/fitness";
 import { computeStats, dayCompletion, isDone } from "@/lib/habits/stats";
@@ -17,14 +17,20 @@ const dayInTz = (d: Date, tz: string) => new Intl.DateTimeFormat("en-CA", { time
 const within = (d: string | null | undefined, from: Day, to: Day) => !!d && d >= from && d <= to;
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-/** Everything that happened between two days (inclusive), across all modules. */
-export async function getPeriodSummary(userId: string, from: Day, to: Day) {
-  const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { settings: true } });
-  const tz = user?.settings.timeZone || "UTC";
-  const units = user?.settings.units ?? "kg";
-  const weekStartsOn = user?.settings.weekStartsOn ?? 1;
+/** The full history a summary reads, for any period. The progress snapshot loads the same lists. */
+export type SummaryHistory = {
+  habits: Awaited<ReturnType<typeof listHabits>>;
+  workouts: Awaited<ReturnType<typeof listWorkouts>>;
+  history: Awaited<ReturnType<typeof listDatedSets>>;
+  library: Awaited<ReturnType<typeof listExercises>>;
+  sessions: Awaited<ReturnType<typeof listSessions>>;
+  bookData: Awaited<ReturnType<typeof listBooks>>;
+  entries: Awaited<ReturnType<typeof listEntries>>;
+  xpRows: { amount: number; createdAt: Date }[];
+};
 
-  const [habits, workouts, history, library, sessions, bookData, entries, money, spendByCategory, xpRows] = await Promise.all([
+export async function loadSummaryHistory(userId: string): Promise<SummaryHistory> {
+  const [habits, workouts, history, library, sessions, bookData, entries, xpRows] = await Promise.all([
     listHabits(userId),
     listWorkouts(userId),
     listDatedSets(userId),
@@ -32,6 +38,14 @@ export async function getPeriodSummary(userId: string, from: Day, to: Day) {
     listSessions(userId),
     listBooks(userId),
     listEntries(userId),
+    db.select({ amount: xpEvents.amount, createdAt: xpEvents.createdAt }).from(xpEvents).where(eq(xpEvents.userId, userId)),
+  ]);
+  return { habits, workouts, history, library, sessions, bookData, entries, xpRows };
+}
+
+/** The two money queries that depend on the period. */
+async function periodMoney(userId: string, from: Day, to: Day) {
+  const [totals, spendByCategory] = await Promise.all([
     db
       .select({ type: transactions.type, total: sql<number>`coalesce(sum(${transactions.amount}), 0)` })
       .from(transactions)
@@ -45,9 +59,41 @@ export async function getPeriodSummary(userId: string, from: Day, to: Day) {
       .groupBy(transactions.categoryId, categories.name)
       .orderBy(sql`2 desc`)
       .limit(3),
-    db.select({ amount: xpEvents.amount, createdAt: xpEvents.createdAt }).from(xpEvents).where(eq(xpEvents.userId, userId)),
   ]);
+  return { totals, spendByCategory };
+}
 
+/**
+ * Summaries of several periods. They share one load of the history; pass `history` (or a promise of it) to reuse
+ * lists already being loaded, as the dashboard does with the progress snapshot's. The money queries start at once.
+ */
+export async function getPeriodSummaries(
+  userId: string,
+  settings: UserSettings,
+  periods: [from: Day, to: Day][],
+  history?: SummaryHistory | Promise<SummaryHistory>,
+) {
+  const [data, ...money] = await Promise.all([history ?? loadSummaryHistory(userId), ...periods.map(([from, to]) => periodMoney(userId, from, to))]);
+  return periods.map(([from, to], i) => summarize(data, settings, from, to, money[i]));
+}
+
+/** Everything that happened between two days (inclusive), across all modules. */
+export async function getPeriodSummary(userId: string, from: Day, to: Day) {
+  const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { settings: true } });
+  const [summary] = await getPeriodSummaries(userId, user?.settings ?? {}, [[from, to]]);
+  return summary;
+}
+
+function summarize(
+  { habits, workouts, history, library, sessions, bookData, entries, xpRows }: SummaryHistory,
+  settings: UserSettings,
+  from: Day,
+  to: Day,
+  { totals: money, spendByCategory }: Awaited<ReturnType<typeof periodMoney>>,
+) {
+  const tz = settings.timeZone || "UTC";
+  const units = settings.units ?? "kg";
+  const weekStartsOn = settings.weekStartsOn ?? 1;
   const days = eachDay(from, to);
 
   // Habits
@@ -126,7 +172,7 @@ export async function getPeriodSummary(userId: string, from: Day, to: Day) {
   };
 }
 
-export type PeriodSummary = Awaited<ReturnType<typeof getPeriodSummary>>;
+export type PeriodSummary = ReturnType<typeof summarize>;
 
 /** One line for a notification: only the parts that actually happened. */
 export function summaryLine(s: PeriodSummary, formatMoney: (minor: number) => string) {
