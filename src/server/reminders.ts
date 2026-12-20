@@ -6,6 +6,7 @@ import { isDone, isDue as habitIsDue } from "@/lib/habits/stats";
 import { isDue, localClock } from "@/lib/reminders";
 import { addDays } from "@/lib/dates";
 import { formatMoney } from "@/lib/money/math";
+import { isAppPath } from "@/lib/validators/app-path";
 import { sendToUser } from "./push";
 import { getPeriodSummary, summaryLine } from "./summary";
 import { getHoroscope, horoscopeLine } from "./horoscope";
@@ -47,7 +48,8 @@ export async function runReminders(now = new Date()) {
     sent += await sendToUser(r.userId, {
       title: r.title,
       body,
-      url: r.url,
+      // Reminders saved before links were checked could point off-site.
+      url: isAppPath(r.url) ? r.url : "/",
       tag: `reminder-${r.id}`,
       habitId: r.kind === "habit" && r.refId ? r.refId : undefined,
     });

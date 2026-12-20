@@ -85,7 +85,12 @@ self.addEventListener("push", (event) => {
 });
 
 async function openUrl(url) {
-  const target = new URL(url || "/", self.location.origin).href;
+  // Only ever open pages of this app, whatever a notification's data says.
+  let target = new URL("/", self.location.origin).href;
+  try {
+    const resolved = new URL(url || "/", self.location.origin);
+    if (resolved.origin === self.location.origin) target = resolved.href;
+  } catch {}
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   for (const client of windows) {
     if ("focus" in client) {

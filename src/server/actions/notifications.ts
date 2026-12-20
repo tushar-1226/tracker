@@ -8,6 +8,7 @@ import { habits, pushSubscriptions, reminders, users } from "@/db/schema";
 import { getCurrentUser, verifySession } from "@/lib/auth/dal";
 import { isValidTimeZone } from "@/lib/dates";
 import { isTime } from "@/lib/reminders";
+import { appPathSchema } from "@/lib/validators/app-path";
 import { pushConfigured, sendToUser } from "@/server/push";
 
 const subSchema = z.object({
@@ -52,7 +53,7 @@ const reminderSchema = z.object({
   refId: z.string().nullable(),
   title: z.string().trim().min(1, { error: "Add a title" }).max(80),
   body: z.string().trim().max(160).nullable(),
-  url: z.string().startsWith("/").max(200),
+  url: appPathSchema,
   time: z.string().refine(isTime, { error: "Pick a time" }),
   days: z.array(z.number().int().min(0).max(6)).max(7),
 });

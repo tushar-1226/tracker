@@ -6,6 +6,7 @@ import * as t from "@/db/schema";
 import { isDay } from "@/lib/dates";
 import { isTime } from "@/lib/reminders";
 import { frequencySchema } from "@/lib/validators/habits";
+import { appPathSchema } from "@/lib/validators/app-path";
 import { birthSchema, partnerSchema, placeSchema } from "@/lib/validators/horoscope";
 import { prefsSchema } from "@/lib/validators/settings";
 
@@ -61,14 +62,11 @@ const INT4 = { min: -2_147_483_648, max: 2_147_483_647 };
 const day = z.string().refine(isDay, { error: "expected a date like 2026-01-31" });
 const time = z.string().refine(isTime, { error: "expected a time like 21:30" });
 
-/** A path inside the app: "/x", but not "//host", which a browser opens as another site. */
-const appPath = z.string().max(200).regex(/^\/(?!\/)/, { error: "expected a path in the app, like /habits" });
-
 const TEXT_FORMATS: Record<string, z.ZodType> = {
   "books.started_at": day,
   "books.finished_at": day,
   "reminders.time": time,
-  "reminders.url": appPath,
+  "reminders.url": appPathSchema,
 };
 const isDayColumn = (col: Column) => col.name === "date" || col.name === "deadline" || col.name.endsWith("_date");
 

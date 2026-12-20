@@ -86,7 +86,7 @@ describe("parseExportFile", () => {
   });
 
   it("only allows reminder links inside the app", () => {
-    for (const url of ["//evil.example", "https://evil.example", "javascript:alert(1)"]) {
+    for (const url of ["//evil.example", "/\\evil.example", "/\t/evil.example", "https://evil.example", "javascript:alert(1)"]) {
       expect(problem(withRow("reminders", { id: "r2", kind: "custom", title: "x", time: "09:00", url }))).toMatch(/reminders\[2\]\.url: expected a path in the app/);
     }
   });
