@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, toDate } from "./dates";
+import { formatDate, isDay, toDate } from "./dates";
 
 describe("formatDate", () => {
   const d = toDate("2026-09-04");
@@ -13,5 +13,15 @@ describe("formatDate", () => {
 
   it("speaks Hindi", () => {
     expect(formatDate(d, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }, "hi")).toBe("शुक्रवार, 4 सितंबर");
+  });
+});
+
+describe("isDay", () => {
+  it("accepts real days and rejects impossible ones without throwing", () => {
+    expect(isDay("2026-02-28")).toBe(true);
+    expect(isDay("2028-02-29")).toBe(true);
+    for (const bad of ["2026-02-30", "2026-13-01", "2026-00-10", "2026-01-32", "2026-1-01", "", 20260101, null]) {
+      expect(isDay(bad)).toBe(false);
+    }
   });
 });

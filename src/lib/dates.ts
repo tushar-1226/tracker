@@ -9,7 +9,9 @@ const MS_PER_DAY = 86_400_000;
 
 export function isDay(value: unknown): value is Day {
   if (typeof value !== "string" || !DAY_RE.test(value)) return false;
-  return toDate(value).toISOString().startsWith(value);
+  // An impossible month ("2026-13-01") makes an invalid Date, whose toISOString() throws.
+  const date = toDate(value);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
 export function toDate(day: Day) {
