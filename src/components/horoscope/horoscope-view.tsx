@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, CalendarSearch, HeartHandshake, MapPin, Pencil } from "lucide-react";
+import { ArrowUpRight, CalendarSearch, HeartHandshake, LoaderCircle, MapPin, Pencil, Trash2 } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useState, useSyncExternalStore, useTransition } from "react";
@@ -16,7 +16,7 @@ import type { Place } from "@/lib/astro/constants";
 import { type HoroscopeLang, LANGS, dignityText, names, readingText, transitText, ui, yogaText } from "@/lib/astro/i18n";
 import { toDate, formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { saveCurrentPlace } from "@/server/actions/horoscope";
+import { clearBirthDetails, saveCurrentPlace } from "@/server/actions/horoscope";
 import { updatePreferences } from "@/server/actions/settings";
 import type { HoroscopeView as View } from "@/server/horoscope";
 import { BirthForm, PlacePicker } from "./birth-form";
@@ -393,8 +393,44 @@ export function HoroscopeView({ h, today, extra }: { h: View; today: string; ext
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent title={t.birthDetails}>
           <BirthForm initial={h.birth} onDone={() => setEditing(false)} />
+          <ClearBirthDetails t={t} onDone={() => setEditing(false)} />
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** Clears the saved birth details, after an inline confirmation (the chart, dashas and reading depend on them). */
+function ClearBirthDetails({ t, onDone }: { t: ReturnType<typeof ui>; onDone: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [pending, startTransition] = useTransition();
+  if (!confirming) {
+    return (
+      <Button variant="ghost" size="sm" className="mt-3 w-full text-muted" onClick={() => setConfirming(true)}>
+        <Trash2 /> {t.clearBirth}
+      </Button>
+    );
+  }
+  return (
+    <div role="alert" className="mt-4 space-y-3 rounded-2xl bg-subtle p-4">
+      <p className="text-sm">{t.clearBirthConfirm}</p>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => setConfirming(false)} disabled={pending}>
+          {t.cancel}
+        </Button>
+        <Button
+          size="sm"
+          disabled={pending}
+          onClick={() =>
+            startTransition(async () => {
+              await clearBirthDetails();
+              onDone();
+            })
+          }
+        >
+          {pending ? <LoaderCircle className="animate-spin" /> : t.clear}
+        </Button>
+      </div>
     </div>
   );
 }

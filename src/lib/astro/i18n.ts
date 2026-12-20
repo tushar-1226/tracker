@@ -481,6 +481,14 @@ const UI = {
   timeNeeded: { en: "Add your birth time to see Lagna, houses and the Navamsa chart.", hinglish: "Lagna, bhav aur Navansh dekhne ke liye janm samay jodo.", hi: "लग्न, भाव और नवांश देखने के लिए जन्म समय जोड़ें।" },
   chandraLagna: { en: "Houses counted from the Moon (birth time unknown).", hinglish: "Bhav Chandra se gine gaye (janm samay nahi pata).", hi: "भाव चंद्र से गिने गए (जन्म समय अज्ञात)।" },
   source: { en: "Ephemeris", hinglish: "Ephemeris", hi: "पंचांग गणना" },
+  clearBirth: { en: "Clear birth details", hinglish: "Janm vivaran hatao", hi: "जन्म विवरण हटाएँ" },
+  clearBirthConfirm: {
+    en: "Clear them? Your chart, dashas and daily reading need them. You can add them again any time.",
+    hinglish: "Hata dein? Aapki kundli, dasha aur roz ki reading inhi se banti hai. Inhe kabhi bhi dobara jod sakte ho.",
+    hi: "हटा दें? आपकी कुंडली, दशा और रोज़ की रीडिंग इन्हीं से बनती है। आप इन्हें कभी भी फिर से जोड़ सकते हैं।",
+  },
+  clear: { en: "Clear", hinglish: "Hatao", hi: "हटाएँ" },
+  cancel: { en: "Cancel", hinglish: "Rehne do", hi: "रद्द करें" },
 } as const;
 
 export function ui(lang: HoroscopeLang) {

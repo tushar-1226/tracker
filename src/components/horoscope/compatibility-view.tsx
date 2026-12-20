@@ -18,6 +18,7 @@ import { type HoroscopeLang, names } from "@/lib/astro/i18n";
 import type { KootaKey, Verdict } from "@/lib/astro/matching";
 import { formatDate } from "@/lib/dates";
 import { savePartner } from "@/server/actions/horoscope";
+import { RemovePartner } from "./remove-partner";
 import { type CompatibilityResult, type PersonSummary, checkCompatibility } from "@/server/actions/compatibility";
 import { PlacePicker } from "./birth-form";
 
@@ -175,6 +176,12 @@ export function CompatibilityView({ me, partner, lang }: { me: { name: string; b
         <PersonForm id="me" title="You" draft={a} onChange={setA} />
         <PersonForm id="partner" title="Your partner" draft={b} onChange={setB} />
       </div>
+      {partner && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm text-muted">
+          <span>{partner.name} is saved as your partner.</span>
+          <RemovePartner name={partner.name} />
+        </div>
+      )}
 
       <Card className="mt-4 flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-2">

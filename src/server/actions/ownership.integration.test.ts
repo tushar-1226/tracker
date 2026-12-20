@@ -172,4 +172,35 @@ describe("writes are scoped to the signed-in user", () => {
     expect([gone.habit, gone.book, gone.workout, gone.rule]).toEqual([undefined, undefined, undefined, undefined]);
     expect([gone.reading, gone.sets]).toEqual([[], []]);
   });
+
+  it("deletes only your own body-weight entries", async () => {
+    const gym = await import("./gym");
+    const [entry] = await pg.insert(s.bodyMetrics).values({ userId: ids.a, date: "2026-11-01", weight: 72.5 }).returning();
+    as("b");
+    await gym.deleteBodyMetric(entry.id);
+    expect(await pg.query.bodyMetrics.findFirst({ where: eq(s.bodyMetrics.id, entry.id) })).toBeTruthy();
+    as("a");
+    await gym.deleteBodyMetric(entry.id);
+    expect(await pg.query.bodyMetrics.findFirst({ where: eq(s.bodyMetrics.id, entry.id) })).toBeUndefined();
+  });
+
+  it("clears birth details and the partner, each without touching other settings", async () => {
+    const horoscope = await import("./horoscope");
+    const place = { name: "Pune", lat: 18.52, lon: 73.85, tz: "Asia/Kolkata" };
+    const birth = { date: "1995-04-01", time: "06:30", place };
+    await pg
+      .update(s.users)
+      .set({ settings: { currency: "INR", birth, currentPlace: place, partner: { name: "Ravi", birth } } })
+      .where(eq(s.users.id, ids.a));
+    as("a");
+
+    await horoscope.clearPartner();
+    let settings = (await pg.query.users.findFirst({ where: eq(s.users.id, ids.a) }))!.settings;
+    expect(settings.partner).toBeUndefined();
+    expect(settings.birth).toEqual(birth);
+
+    await horoscope.clearBirthDetails();
+    settings = (await pg.query.users.findFirst({ where: eq(s.users.id, ids.a) }))!.settings;
+    expect(settings).toEqual({ currency: "INR", currentPlace: place });
+  });
 });

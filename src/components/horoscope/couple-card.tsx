@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Card, CardLabel } from "@/components/ui/card";
 import { type HoroscopeLang, names } from "@/lib/astro/i18n";
 import type { CoupleToday } from "@/server/couple";
+import { RemovePartner } from "./remove-partner";
 
 const TONE = {
   bright: "A good day to spend time together or plan something.",
@@ -40,9 +41,12 @@ export function CoupleCard({ couple, lang }: { couple: CoupleToday | null; lang:
           </p>
           <p className="mt-1 max-w-md text-[15px] text-muted">{TONE[couple.tone]}</p>
         </div>
-        <Link href="/horoscope/compatibility" className="text-sm text-muted underline-offset-4 hover:underline">
-          Full compatibility
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link href="/horoscope/compatibility" className="text-sm text-muted underline-offset-4 hover:underline">
+            Full compatibility
+          </Link>
+          <RemovePartner name={couple.partner.name} />
+        </div>
       </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {people.map((p) => (

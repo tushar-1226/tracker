@@ -61,7 +61,7 @@ export function GymOverview({
   templates: { id: string; name: string; exercises: string[] }[];
   records: { exerciseId: string; name: string; best: string; sessions: number }[];
   muscles: { muscle: string; sets: number }[];
-  body: { date: Day; weight: number; bodyFat: number | null }[];
+  body: { id: string; date: Day; weight: number; bodyFat: number | null }[];
   weekStartsOn: 0 | 1;
 }) {
   const [pending, startTransition] = useTransition();

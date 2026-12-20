@@ -126,7 +126,7 @@ export default async function GymPage({ searchParams }: PageProps<"/gym">) {
       muscles={[...muscleSets.entries()].map(([muscle, sets]) => ({ muscle, sets })).sort((a, b) => b.sets - a.sets)}
       body={metrics
         .filter((m) => m.weight !== null && m.date >= addDays(today, -180))
-        .map((m) => ({ date: m.date, weight: toDisplayWeight(m.weight!, units), bodyFat: m.bodyFat }))}
+        .map((m) => ({ id: m.id, date: m.date, weight: toDisplayWeight(m.weight!, units), bodyFat: m.bodyFat }))}
     />
     </>
   );

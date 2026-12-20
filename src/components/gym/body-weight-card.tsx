@@ -1,7 +1,7 @@
 "use client";
 
-import { LoaderCircle, Plus } from "lucide-react";
-import { useActionState, useState } from "react";
+import { List, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { useActionState, useState, useTransition } from "react";
 import { ChartCard } from "@/components/charts/chart-card";
 import { LineChart } from "@/components/charts/line-chart";
 import { Button } from "@/components/ui/button";
@@ -10,17 +10,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type Day, toDate, formatDate } from "@/lib/dates";
 import type { Units } from "@/lib/fitness";
-import { logBodyMetric } from "@/server/actions/gym";
+import { deleteBodyMetric, logBodyMetric } from "@/server/actions/gym";
 
 const short = (d: Day) => formatDate(toDate(d), { day: "numeric", month: "short", timeZone: "UTC" });
 
-/** Body weight trend (display units) with a quick log dialog. */
+/** Body weight trend (display units) with a quick log dialog and a list of entries to delete from. */
 export function BodyWeightCard({
   points,
   units,
   today,
 }: {
-  points: { date: Day; weight: number; bodyFat: number | null }[];
+  points: { id: string; date: Day; weight: number; bodyFat: number | null }[];
   units: Units;
   today: Day;
 }) {
@@ -77,9 +77,10 @@ export function BodyWeightCard({
           {points.length ? "One more entry and the line appears." : "No entries yet."}
         </div>
       )}
+      <div className="mt-4 flex gap-2">
       <Dialog open={open} onOpenChange={(o) => (setOpen(o), o && setKey((k) => k + 1))}>
         <DialogTrigger asChild>
-          <Button variant="outline" size="sm" className="mt-4 w-full">
+          <Button variant="outline" size="sm" className="flex-1">
             <Plus /> Log weight
           </Button>
         </DialogTrigger>
@@ -107,6 +108,50 @@ export function BodyWeightCard({
           </form>
         </DialogContent>
       </Dialog>
+      {points.length > 0 && <EntriesDialog points={points} units={units} />}
+      </div>
     </ChartCard>
+  );
+}
+
+/** Every entry the chart shows, newest first, each with a delete button. Logging the same date again edits it. */
+function EntriesDialog({ points, units }: { points: { id: string; date: Day; weight: number; bodyFat: number | null }[]; units: Units }) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <List /> Entries
+        </Button>
+      </DialogTrigger>
+      <DialogContent title="Weight entries" description="To change an entry, log that date again.">
+        <ul className="-mx-1 max-h-[60vh] space-y-1 overflow-y-auto">
+          {[...points].reverse().map((p) => (
+            <EntryRow key={p.id} entry={p} units={units} />
+          ))}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EntryRow({ entry, units }: { entry: { id: string; date: Day; weight: number; bodyFat: number | null }; units: Units }) {
+  const [pending, startTransition] = useTransition();
+  return (
+    <li className="flex items-center gap-3 rounded-xl px-1 py-1.5 text-sm">
+      <span className="w-16 text-muted">{short(entry.date)}</span>
+      <span className="tabular flex-1 font-medium">
+        {entry.weight} {units}
+        {entry.bodyFat !== null && <span className="ml-2 font-normal text-muted">{entry.bodyFat}% fat</span>}
+      </span>
+      <button
+        type="button"
+        aria-label={`Delete the entry for ${short(entry.date)}`}
+        disabled={pending}
+        onClick={() => startTransition(() => deleteBodyMetric(entry.id))}
+        className="inline-flex size-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-foreground disabled:opacity-50"
+      >
+        {pending ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+      </button>
+    </li>
   );
 }
