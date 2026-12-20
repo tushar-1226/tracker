@@ -35,7 +35,9 @@ export function Dock({ userName, level, levelProgress }: { userName: string; lev
         // Only a real mouse magnifies: a tap also fires mouse events, which used to leave an icon enlarged.
         onPointerMove={(e) => e.pointerType === "mouse" && mouseX.set(e.clientX)}
         onPointerLeave={() => mouseX.set(Infinity)}
-        className="glass fixed bottom-[calc(0.625rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[min(calc(100%-1.25rem),24rem)] -translate-x-1/2 items-center gap-0.5 rounded-full p-1 sm:bottom-[calc(0.875rem+env(safe-area-inset-bottom))] sm:w-auto sm:items-end sm:gap-1 sm:p-1.5"
+        // Centred with inset-x-0 + mx-auto, not left-1/2 + translate: a fixed box at left: 50% can only be as wide as the
+        // right half of the screen, so between 640px and ~850px the expanded dock overflowed and pushed "More" outside.
+        className="glass fixed inset-x-0 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] z-40 mx-auto flex w-[min(calc(100%-1.25rem),24rem)] items-center gap-0.5 rounded-full p-1 sm:bottom-[calc(0.875rem+env(safe-area-inset-bottom))] sm:w-fit sm:max-w-[calc(100%-1.25rem)] sm:items-end sm:gap-1 sm:p-1.5"
       >
         {DOCK.map((d) => (
           <DockItem key={d.href} item={d} active={isActive(pathname, d.href)} mouseX={mouseX} />
