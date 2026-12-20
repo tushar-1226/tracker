@@ -8,19 +8,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { createSession } from "@/lib/auth/session";
-import { CURRENCIES } from "@/lib/money/math";
-
-const prefsSchema = z
-  .object({
-    currency: z.enum(CURRENCIES),
-    units: z.enum(["kg", "lb"]),
-    weekStartsOn: z.union([z.literal(0), z.literal(1)]),
-    workoutTarget: z.number().int().min(1).max(14),
-    learningTarget: z.number().int().min(5).max(600),
-    readingGoal: z.number().int().min(1).max(500),
-    horoscopeLang: z.enum(["en", "hinglish", "hi"]),
-  })
-  .partial();
+import { prefsSchema } from "@/lib/validators/settings";
 
 /** Merges preference changes into the user's settings. */
 export async function updatePreferences(patch: z.input<typeof prefsSchema>) {

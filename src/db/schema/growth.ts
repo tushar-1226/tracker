@@ -1,4 +1,5 @@
 import { boolean, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { BOOK_STATUSES, RESOURCE_KINDS, RESOURCE_STATUSES } from "./enums";
 import { users } from "./users";
 
 const id = () =>
@@ -43,8 +44,7 @@ export const studySessions = pgTable(
   (t) => [index("study_sessions_user_date_idx").on(t.userId, t.date)],
 );
 
-export type ResourceKind = "course" | "book" | "video" | "article" | "other";
-export type ResourceStatus = "todo" | "doing" | "done";
+export type { ResourceKind, ResourceStatus } from "./enums";
 
 export const resources = pgTable("resources", {
   id: id(),
@@ -52,8 +52,8 @@ export const resources = pgTable("resources", {
   skillId: text("skill_id").references(() => skills.id, { onDelete: "set null" }),
   title: text("title").notNull(),
   url: text("url"),
-  kind: text("kind").$type<ResourceKind>().notNull().default("other"),
-  status: text("status").$type<ResourceStatus>().notNull().default("todo"),
+  kind: text("kind", { enum: RESOURCE_KINDS }).notNull().default("other"),
+  status: text("status", { enum: RESOURCE_STATUSES }).notNull().default("todo"),
   createdAt: createdAt(),
 });
 
@@ -72,7 +72,7 @@ export const tils = pgTable(
 
 // ---------- Books ----------
 
-export type BookStatus = "want" | "reading" | "finished" | "abandoned";
+export type { BookStatus } from "./enums";
 
 export const books = pgTable("books", {
   id: id(),
@@ -81,7 +81,7 @@ export const books = pgTable("books", {
   author: text("author"),
   coverUrl: text("cover_url"),
   totalPages: integer("total_pages"),
-  status: text("status").$type<BookStatus>().notNull().default("want"),
+  status: text("status", { enum: BOOK_STATUSES }).notNull().default("want"),
   startedAt: text("started_at"),
   finishedAt: text("finished_at"),
   rating: integer("rating"),

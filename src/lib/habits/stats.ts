@@ -1,6 +1,7 @@
 import { type Day, addDays, dayOfWeek, diffDays, eachDay, startOfWeek } from "@/lib/dates";
 
-export type HabitType = "check" | "count" | "duration" | "quit";
+import type { HabitType } from "@/db/schema/enums";
+export type { HabitType };
 
 export type Frequency =
   | { kind: "daily" }

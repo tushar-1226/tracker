@@ -1,5 +1,6 @@
 import { doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import type { Frequency, HabitType } from "@/lib/habits/stats";
+import type { Frequency } from "@/lib/habits/stats";
+import { HABIT_TYPES } from "./enums";
 import { users } from "./users";
 
 export const habits = pgTable(
@@ -13,7 +14,7 @@ export const habits = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     icon: text("icon").notNull().default("circle"),
-    type: text("type").$type<HabitType>().notNull().default("check"),
+    type: text("type", { enum: HABIT_TYPES }).notNull().default("check"),
     /** Goal per day (count/duration); 1 for check & quit. */
     target: doublePrecision("target").notNull().default(1),
     unit: text("unit"),

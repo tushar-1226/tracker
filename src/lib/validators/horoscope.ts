@@ -14,3 +14,5 @@ export const birthSchema = z.object({
   time: z.string().refine(isTime).nullable(),
   place: placeSchema,
 });
+
+export const partnerSchema = z.object({ name: z.string().trim().min(1).max(40), birth: birthSchema });

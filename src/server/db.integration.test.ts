@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -109,5 +110,40 @@ describe("postgres", () => {
     await importUserData(state.userId, first);
     const second = JSON.parse(JSON.stringify(await exportUserData(state.userId)));
     expect(second.tables).toEqual(first.tables);
+  });
+
+  it("round-trips JSON columns and settings through validation", async () => {
+    const { exportUserData, importUserData } = await import("@/server/data-transfer");
+    const userId = state.userId;
+    const [habit] = await pg
+      .insert(schema.habits)
+      .values({ userId, name: "Stretch", type: "duration", target: 10, unit: "min", startDate: "2026-10-01", frequency: { kind: "weekdays", days: [1, 3] } })
+      .returning();
+    const [ex] = await pg.insert(schema.exercises).values({ userId, name: "Deadlift", muscle: "back" }).returning();
+    await pg.insert(schema.workoutTemplates).values({ userId, name: "Import check", items: [{ exerciseId: ex.id, sets: 3 }] });
+    await pg.insert(schema.notes).values({ userId, title: "Ideas", content: { type: "doc", content: [] }, text: "", tags: ["work"] });
+    await pg.insert(schema.reminders).values({ userId, kind: "habit", refId: habit.id, title: "Stretch", time: "07:15", days: [1, 3], url: `/habits/${habit.id}` });
+    await pg.insert(schema.goals).values({ userId, title: "Streak", metric: { type: "habit_streak", habitId: habit.id }, target: 30, deadline: "2026-12-31" });
+    const place = { name: "Pune", lat: 18.52, lon: 73.85, tz: "Asia/Kolkata" };
+    await pg
+      .update(schema.users)
+      .set({ settings: { currency: "INR", units: "kg", weekStartsOn: 1, birth: { date: "1995-04-01", time: "06:30", place }, currentPlace: place } })
+      .where(eq(schema.users.id, userId));
+
+    const first = JSON.parse(JSON.stringify(await exportUserData(userId)));
+    await importUserData(userId, first);
+    const second = JSON.parse(JSON.stringify(await exportUserData(userId)));
+    expect(second).toEqual({ ...first, exportedAt: second.exportedAt });
+    expect(second.tables.workout_templates.find((x: { name: string }) => x.name === "Import check").items).toEqual([{ exerciseId: ex.id, sets: 3 }]);
+  });
+
+  it("refuses a bad file before deleting anything", async () => {
+    const { exportUserData, importUserData } = await import("@/server/data-transfer");
+    const before = JSON.parse(JSON.stringify(await exportUserData(state.userId)));
+    const bad = structuredClone(before);
+    bad.tables.transactions.push({ ...bad.tables.transactions[0], id: "new", accountId: "someone-elses-account" });
+    await expect(importUserData(state.userId, bad)).rejects.toThrow(/isn’t among this file’s accounts/);
+    const after = JSON.parse(JSON.stringify(await exportUserData(state.userId)));
+    expect(after.tables).toEqual(before.tables);
   });
 });

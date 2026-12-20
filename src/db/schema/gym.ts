@@ -1,5 +1,5 @@
 import { boolean, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import type { ExerciseKind, Muscle } from "@/lib/fitness";
+import { EXERCISE_KINDS, MUSCLES } from "./enums";
 import { users } from "./users";
 
 const id = () =>
@@ -15,8 +15,8 @@ export const exercises = pgTable("exercises", {
   id: id(),
   userId: owner(),
   name: text("name").notNull(),
-  muscle: text("muscle").$type<Muscle>().notNull(),
-  kind: text("kind").$type<ExerciseKind>().notNull().default("strength"),
+  muscle: text("muscle", { enum: MUSCLES }).notNull(),
+  kind: text("kind", { enum: EXERCISE_KINDS }).notNull().default("strength"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
 });
 

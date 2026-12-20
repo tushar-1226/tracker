@@ -1,22 +1,13 @@
+import type { ExerciseKind, Muscle } from "@/db/schema/enums";
 import { type Day, addDays, startOfWeek } from "@/lib/dates";
 
-export type Muscle =
-  | "chest"
-  | "back"
-  | "shoulders"
-  | "biceps"
-  | "triceps"
-  | "legs"
-  | "glutes"
-  | "core"
-  | "full_body"
-  | "cardio";
+export type { Muscle };
 
 /**
  * strength: weight × reps · bodyweight: reps (optional added weight)
  * cardio: distance + time · timed: time only (planks, holds)
  */
-export type ExerciseKind = "strength" | "bodyweight" | "cardio" | "timed";
+export type { ExerciseKind };
 export type Units = "kg" | "lb";
 
 export const MUSCLE_LABEL: Record<Muscle, string> = {

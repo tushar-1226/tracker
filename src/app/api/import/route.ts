@@ -1,6 +1,6 @@
 import { sessionUserId } from "@/lib/auth/dal";
 import { readTextCapped } from "@/lib/read-capped";
-import { type ExportFile, importUserData } from "@/server/data-transfer";
+import { importUserData } from "@/server/data-transfer";
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   if (!userId) return new Response("Unauthorized", { status: 401 });
   const text = await readTextCapped(request, MAX_BYTES);
   if (text === null) return Response.json({ error: "File is too large." }, { status: 413 });
-  let file: ExportFile;
+  let file: unknown;
   try {
     file = JSON.parse(text);
   } catch {

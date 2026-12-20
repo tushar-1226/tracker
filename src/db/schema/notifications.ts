@@ -1,5 +1,5 @@
 import { boolean, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import type { ReminderKind } from "@/lib/reminders";
+import { REMINDER_KINDS } from "./enums";
 import { users } from "./users";
 
 /** One row per device/browser that allowed notifications. */
@@ -30,7 +30,7 @@ export const reminders = pgTable("reminders", {
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  kind: text("kind").$type<ReminderKind>().notNull(),
+  kind: text("kind", { enum: REMINDER_KINDS }).notNull(),
   /** Habit id for habit reminders. */
   refId: text("ref_id"),
   title: text("title").notNull(),

@@ -1,10 +1,10 @@
 import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import type { AccountType, RepeatEvery, TxnType } from "@/lib/money/math";
+import { ACCOUNT_TYPES, CATEGORY_KINDS, REPEAT_EVERY, TXN_TYPES } from "./enums";
 import { users } from "./users";
 
 // All amounts are integers in minor units (paise) to avoid float rounding.
 
-export type CategoryKind = "income" | "expense";
+export type { CategoryKind } from "./enums";
 
 const id = () =>
   text("id")
@@ -23,7 +23,7 @@ export const accounts = pgTable("accounts", {
   id: id(),
   userId: owner(),
   name: text("name").notNull(),
-  type: text("type").$type<AccountType>().notNull().default("bank"),
+  type: text("type", { enum: ACCOUNT_TYPES }).notNull().default("bank"),
   /** Signed: negative for money owed (cards, loans). */
   openingBalance: integer("opening_balance").notNull().default(0),
   position: integer("position").notNull().default(0),
@@ -35,7 +35,7 @@ export const categories = pgTable("categories", {
   id: id(),
   userId: owner(),
   name: text("name").notNull(),
-  kind: text("kind").$type<CategoryKind>().notNull(),
+  kind: text("kind", { enum: CATEGORY_KINDS }).notNull(),
   icon: text("icon").notNull().default("circle"),
   position: integer("position").notNull().default(0),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -44,7 +44,7 @@ export const categories = pgTable("categories", {
 export const recurringRules = pgTable("recurring_rules", {
   id: id(),
   userId: owner(),
-  type: text("type").$type<TxnType>().notNull(),
+  type: text("type", { enum: TXN_TYPES }).notNull(),
   amount: integer("amount").notNull(),
   accountId: text("account_id")
     .notNull()
@@ -52,7 +52,7 @@ export const recurringRules = pgTable("recurring_rules", {
   toAccountId: text("to_account_id").references(() => accounts.id, { onDelete: "cascade" }),
   categoryId: text("category_id").references(() => categories.id, { onDelete: "set null" }),
   note: text("note"),
-  every: text("every").$type<RepeatEvery>().notNull(),
+  every: text("every", { enum: REPEAT_EVERY }).notNull(),
   /** Day-of-month / weekday anchor comes from this first date. */
   startDate: text("start_date").notNull(),
   /** Next occurrence not yet turned into a transaction. */
@@ -66,7 +66,7 @@ export const transactions = pgTable(
   {
     id: id(),
     userId: owner(),
-    type: text("type").$type<TxnType>().notNull(),
+    type: text("type", { enum: TXN_TYPES }).notNull(),
     /** Always positive; `type` gives the direction. */
     amount: integer("amount").notNull(),
     accountId: text("account_id")

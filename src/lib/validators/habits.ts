@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Frequency } from "@/lib/habits/stats";
 
-const frequencySchema = z.discriminatedUnion("kind", [
+export const frequencySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("daily") }),
   z.object({
     kind: z.literal("weekdays"),

@@ -1,8 +1,7 @@
 import { type Day, addDays, diffDays, toDate, formatDate } from "@/lib/dates";
 
-export type AccountType = "cash" | "bank" | "card" | "savings" | "investment" | "loan";
-export type TxnType = "income" | "expense" | "transfer";
-export type RepeatEvery = "weekly" | "monthly" | "yearly";
+import type { AccountType, RepeatEvery, TxnType } from "@/db/schema/enums";
+export type { AccountType, RepeatEvery, TxnType };
 
 export const CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD", "CAD", "JPY"] as const;
 export type Currency = (typeof CURRENCIES)[number];

@@ -1,4 +1,5 @@
-export type ReminderKind = "habit" | "journal" | "workout" | "study" | "reading" | "spending" | "summary" | "horoscope" | "custom";
+import type { ReminderKind } from "@/db/schema/enums";
+export type { ReminderKind };
 
 /** How late a reminder may still fire (covers a server restart or a missed tick). */
 export const SEND_WINDOW_MIN = 30;

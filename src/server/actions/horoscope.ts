@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/dal";
-import { birthSchema, placeSchema } from "@/lib/validators/horoscope";
+import { birthSchema, partnerSchema, placeSchema } from "@/lib/validators/horoscope";
 
 export async function saveBirthDetails(input: z.input<typeof birthSchema>, alsoCurrent: boolean) {
   const user = await getCurrentUser();
@@ -30,7 +30,7 @@ export async function clearBirthDetails() {
 
 export async function savePartner(input: { name: string; birth: z.input<typeof birthSchema> }) {
   const user = await getCurrentUser();
-  const partner = z.object({ name: z.string().trim().min(1).max(40), birth: birthSchema }).parse(input);
+  const partner = partnerSchema.parse(input);
   await db.update(users).set({ settings: { ...user.settings, partner } }).where(eq(users.id, user.id));
   refresh();
 }
