@@ -299,10 +299,17 @@ export function WorkoutLogger({
                 <Card className="p-4 md:p-5">
                   <div className="mb-3 flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <Link href={`/gym/exercises/${item.exerciseId}`} className="font-medium hover:underline">
+                      <Link href={`/gym/exercises/${item.exerciseId}`} className="font-bold hover:underline">
                         {ex?.name ?? "Exercise"}
                       </Link>
-                      <p className="text-xs text-muted">{ex ? MUSCLE_LABEL[ex.muscle] : ""}</p>
+                      <p className="text-xs text-muted">
+                        {ex ? MUSCLE_LABEL[ex.muscle] : ""}
+                        {kind === "strength" && prev[0]?.weight && prev[0]?.reps ? (
+                          <span className="ml-2 rounded-md border border-border/30 bg-tint-soft px-1.5 py-0.5 text-[10.5px] font-bold text-foreground">
+                            Aim: {prev[0].weight} {units} × {prev[0].reps + 1} or +{units === "kg" ? "2.5" : "5"} {units}
+                          </span>
+                        ) : null}
+                      </p>
                     </div>
                     <div className="flex">
                       <IconBtn label="Move up" disabled={index === 0} onClick={() => move(index, -1)} icon={ArrowUp} />

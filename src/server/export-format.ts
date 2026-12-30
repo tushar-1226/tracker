@@ -8,7 +8,7 @@ import { isTime } from "@/lib/reminders";
 import { frequencySchema } from "@/lib/validators/habits";
 import { appPathSchema } from "@/lib/validators/app-path";
 import { birthSchema, partnerSchema, placeSchema } from "@/lib/validators/horoscope";
-import { prefsSchema } from "@/lib/validators/settings";
+import { dashboardLayoutSchema, prefsSchema } from "@/lib/validators/settings";
 
 /** Every per-user table, parents before children (insert order; deletes run in reverse). */
 export const TABLES = [
@@ -94,6 +94,7 @@ const settingsSchema = prefsSchema.extend({
   birth: birthSchema.optional(),
   currentPlace: placeSchema.optional(),
   partner: partnerSchema.optional(),
+  dashboardWidgets: dashboardLayoutSchema.optional(),
 });
 
 function columnSchema(table: string, col: Column): z.ZodType {

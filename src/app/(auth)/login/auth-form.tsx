@@ -1,30 +1,36 @@
 "use client";
 
-import { ArrowRight, LoaderCircle, Ticket } from "lucide-react";
+import { ArrowRight, KeyRound, LoaderCircle, Ticket } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { Magnetic } from "@/components/motion/magnetic";
 import { Stagger, StaggerItem } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { login, signup } from "@/server/actions/auth";
+import { login, resetPasswordWithToken, signup } from "@/server/actions/auth";
 
 export function AuthForm({
   initialMode,
   hasUser,
   inviteToken,
   invitePreview,
+  resetToken,
+  resetEmail,
 }: {
-  initialMode: "login" | "signup";
+  initialMode: "login" | "signup" | "reset";
   hasUser: boolean;
   inviteToken?: string;
   invitePreview?: { email: string | null; workspaceName: string | null } | null;
+  resetToken?: string;
+  resetEmail?: string | null;
 }) {
-  const [mode, setMode] = useState<"login" | "signup">(initialMode);
-  const [state, action, pending] = useActionState(mode === "login" ? login : signup, undefined);
+  const [mode, setMode] = useState<"login" | "signup" | "reset">(initialMode);
+  const [state, action, pending] = useActionState(
+    mode === "login" ? login : mode === "reset" ? resetPasswordWithToken : signup,
+    undefined,
+  );
   const errors = state?.errors;
 
-  // Reaching the login screen means signed out: drop offline copies of personal pages.
   useEffect(() => {
     navigator.serviceWorker?.controller?.postMessage({ type: "track:clear-cache" });
   }, []);
@@ -32,28 +38,45 @@ export function AuthForm({
   return (
     <Stagger className="w-full max-w-sm">
       <StaggerItem>
-        <p className="mb-10 text-xl font-semibold tracking-tight lg:hidden">
-          track<span className="text-muted">.</span>
+        <p className="mb-10 text-xl font-black tracking-tight lg:hidden">
+          track<span className="text-tint">.</span>
         </p>
-        <h1 className="text-4xl font-semibold tracking-tight">
-          {mode === "login" ? "Welcome back." : invitePreview?.workspaceName ? `Join ${invitePreview.workspaceName}.` : "Let’s set you up."}
+        <h1 className="text-4xl font-black tracking-tight">
+          {mode === "login"
+            ? "Welcome back."
+            : mode === "reset"
+              ? "New password."
+              : invitePreview?.workspaceName
+                ? `Join ${invitePreview.workspaceName}.`
+                : "Let’s set you up."}
         </h1>
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-2 text-sm font-medium text-muted">
           {mode === "login"
             ? "Log in to keep your streaks alive."
-            : hasUser
-              ? "Create your account using an invite link or code."
-              : "Create the owner account for this tracker."}
+            : mode === "reset"
+              ? resetEmail
+                ? `Choose a fresh password for ${resetEmail}.`
+                : "Choose a new password for your account."
+              : hasUser
+                ? "Create your account using an invite link or code."
+                : "Create the owner account for this tracker."}
         </p>
         {mode === "signup" && invitePreview && (
-          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-subtle px-3.5 py-1.5 text-xs font-medium">
-            <Ticket className="size-3.5 text-muted" />
+          <div className="mt-4 inline-flex items-center gap-2 rounded-xl border-2 border-border bg-tint-soft px-3.5 py-1.5 text-xs font-bold">
+            <Ticket className="size-3.5" />
             <span>{invitePreview.workspaceName ? `Invite to ${invitePreview.workspaceName}` : "Valid invite"}</span>
+          </div>
+        )}
+        {mode === "reset" && (
+          <div className="mt-4 inline-flex items-center gap-2 rounded-xl border-2 border-border bg-tint-soft px-3.5 py-1.5 text-xs font-bold">
+            <KeyRound className="size-3.5" />
+            <span>{resetEmail ? "Valid reset link" : "Reset link invalid or expired"}</span>
           </div>
         )}
       </StaggerItem>
 
-      <form action={action} className="mt-10 space-y-5" noValidate>
+      <form action={action} className="mt-8 space-y-5" noValidate>
+        {mode === "reset" && <input type="hidden" name="token" value={resetToken ?? ""} />}
         {mode === "signup" && hasUser && (
           <StaggerItem>
             <Field id="invite" label="Invite code" error={errors?.invite?.[0]}>
@@ -77,26 +100,28 @@ export function AuthForm({
             </Field>
           </StaggerItem>
         )}
+        {mode !== "reset" && (
+          <StaggerItem>
+            <Field id="email" label="Email" error={errors?.email?.[0]}>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                defaultValue={state?.values?.email ?? invitePreview?.email ?? ""}
+                placeholder="you@example.com"
+                aria-invalid={!!errors?.email}
+              />
+            </Field>
+          </StaggerItem>
+        )}
         <StaggerItem>
-          <Field id="email" label="Email" error={errors?.email?.[0]}>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="next"
-              defaultValue={state?.values?.email ?? invitePreview?.email ?? ""}
-              placeholder="you@example.com"
-              aria-invalid={!!errors?.email}
-            />
-          </Field>
-        </StaggerItem>
-        <StaggerItem>
-          <Field id="password" label="Password" error={errors?.password?.[0]}>
+          <Field id="password" label={mode === "reset" ? "New password" : "Password"} error={errors?.password?.[0]}>
             <Input
               id="password"
               name="password"
@@ -113,7 +138,7 @@ export function AuthForm({
         </StaggerItem>
 
         {state?.message && (
-          <p role="alert" className="rounded-xl bg-foreground/[0.035] px-4 py-3 text-sm">
+          <p role="alert" className="rounded-xl border-2 border-border bg-subtle px-4 py-3 text-sm font-semibold">
             {state.message}
           </p>
         )}
@@ -125,7 +150,7 @@ export function AuthForm({
                 <LoaderCircle className="animate-spin" />
               ) : (
                 <>
-                  {mode === "login" ? "Log in" : "Create account"}
+                  {mode === "login" ? "Log in" : mode === "reset" ? "Update password" : "Create account"}
                   <ArrowRight />
                 </>
               )}
@@ -135,14 +160,14 @@ export function AuthForm({
       </form>
 
       {hasUser && (
-        <div className="mt-6 text-center text-sm text-muted">
+        <div className="mt-6 text-center text-sm font-medium text-muted">
           {mode === "login" ? (
             <button type="button" onClick={() => setMode("signup")} className="underline-offset-4 hover:text-foreground hover:underline">
               Have an invite code? Create an account
             </button>
           ) : (
             <button type="button" onClick={() => setMode("login")} className="underline-offset-4 hover:text-foreground hover:underline">
-              Already have an account? Log in
+              Back to log in
             </button>
           )}
         </div>
@@ -156,7 +181,7 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {error && <p className="text-xs text-muted">— {error}</p>}
+      {error && <p className="text-xs font-semibold text-muted">— {error}</p>}
     </div>
   );
 }

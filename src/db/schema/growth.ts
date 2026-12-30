@@ -127,6 +127,8 @@ export const notes = pgTable("notes", {
   text: text("text").notNull().default(""),
   tags: jsonb("tags").$type<string[]>().notNull().default([]),
   pinned: boolean("pinned").notNull().default(false),
+  bookId: text("book_id").references(() => books.id, { onDelete: "set null" }),
+  skillId: text("skill_id").references(() => skills.id, { onDelete: "set null" }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()

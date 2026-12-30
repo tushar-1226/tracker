@@ -10,7 +10,7 @@ export async function listNotes(userId: string, f: { q?: string; tag?: string } 
     conds.push(or(ilike(notes.title, pattern), ilike(notes.text, pattern))!);
   }
   const rows = await db
-    .select({ id: notes.id, title: notes.title, text: notes.text, tags: notes.tags, pinned: notes.pinned, updatedAt: notes.updatedAt })
+    .select({ id: notes.id, title: notes.title, text: notes.text, tags: notes.tags, pinned: notes.pinned, bookId: notes.bookId, skillId: notes.skillId, updatedAt: notes.updatedAt })
     .from(notes)
     .where(and(...conds))
     .orderBy(desc(notes.pinned), desc(notes.updatedAt));

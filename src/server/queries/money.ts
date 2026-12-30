@@ -10,6 +10,8 @@ import {
   recurringRules,
   savingsGoals,
   transactions,
+  users,
+  workspaceMembers,
 } from "@/db/schema";
 import type { Day } from "@/lib/dates";
 import {
@@ -272,6 +274,7 @@ export async function listTransactions(userId: string, f: TxnFilter = {}, worksp
       toAccountId: transactions.toAccountId,
       categoryId: transactions.categoryId,
       recurringId: transactions.recurringId,
+      paidByUserId: transactions.paidByUserId,
     })
     .from(transactions)
     .where(and(...conds))
@@ -312,5 +315,35 @@ export async function listGoals(userId: string, workspaceId: string | null = nul
   return goals.map((g) => {
     const mine = contributions.filter((c) => c.goalId === g.id);
     return { ...g, saved: mine.reduce((s, c) => s + c.amount, 0), contributions: mine };
+  });
+}
+
+/** Equal-split balance per member for a shared workspace's monthly expenses. */
+export async function workspaceExpenseSplit(workspaceId: string | null, month: MonthKey) {
+  if (!workspaceId) return [];
+  const members = await db
+    .select({ id: users.id, name: users.name })
+    .from(workspaceMembers)
+    .innerJoin(users, eq(users.id, workspaceMembers.userId))
+    .where(eq(workspaceMembers.workspaceId, workspaceId));
+  if (members.length < 2) return [];
+
+  const { first, last } = monthRange(month);
+  const rows = await db
+    .select({
+      payer: sql<string>`coalesce(${transactions.paidByUserId}, ${transactions.userId})`,
+      total: sql<number>`sum(${transactions.amount})`,
+    })
+    .from(transactions)
+    .where(and(eq(transactions.workspaceId, workspaceId), eq(transactions.type, "expense"), gte(transactions.date, first), lte(transactions.date, last)))
+    .groupBy(sql`1`);
+
+  const byUser = new Map(rows.map((r) => [r.payer, Number(r.total)]));
+  const total = members.reduce((s, m) => s + (byUser.get(m.id) ?? 0), 0);
+  const share = Math.round(total / members.length);
+
+  return members.map((m) => {
+    const paid = byUser.get(m.id) ?? 0;
+    return { userId: m.id, name: m.name, paid, net: paid - share };
   });
 }

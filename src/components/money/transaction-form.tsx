@@ -18,7 +18,7 @@ import { ACCOUNT_ICONS, CategoryIcon } from "./icons";
 import { type TxnDraft, useMoney } from "./money-context";
 
 export function TransactionForm({ draft, onDone }: { draft?: TxnDraft; onDone: () => void }) {
-  const { accounts, categories, currency, today } = useMoney();
+  const { accounts, categories, members, currentUserId, currency, today } = useMoney();
   const editing = !!draft?.id;
   const active = accounts.filter((a) => !a.archived || a.id === draft?.accountId || a.id === draft?.toAccountId);
 
@@ -26,6 +26,7 @@ export function TransactionForm({ draft, onDone }: { draft?: TxnDraft; onDone: (
   const [categoryId, setCategoryId] = useState(draft?.categoryId ?? "");
   const [accountId, setAccountId] = useState(draft?.accountId ?? active[0]?.id ?? "");
   const [toAccountId, setToAccountId] = useState(draft?.toAccountId ?? "");
+  const [paidByUserId, setPaidByUserId] = useState(draft?.paidByUserId ?? currentUserId);
   const [date, setDate] = useState(draft?.date ?? today);
   const [repeat, setRepeat] = useState<"none" | "weekly" | "monthly" | "yearly">("none");
   const [deleting, startDelete] = useTransition();
@@ -106,6 +107,18 @@ export function TransactionForm({ draft, onDone }: { draft?: TxnDraft; onDone: (
               value={categoryId}
               onChange={setCategoryId}
               options={kindCategories.map((c) => ({ value: c.id, label: c.name, icon: <CategoryIcon name={c.icon} /> }))}
+            />
+          </div>
+        )}
+
+        {type === "expense" && members.length > 1 && (
+          <div className="space-y-2">
+            <Label>Paid by</Label>
+            <Chips
+              name="paidByUserId"
+              value={paidByUserId}
+              onChange={setPaidByUserId}
+              options={members.map((m) => ({ value: m.id, label: m.name }))}
             />
           </div>
         )}

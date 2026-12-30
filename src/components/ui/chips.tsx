@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 
-/** Wrapping single-choice pills; submits through a hidden input when `name` is set. */
+/** Neo-Brutalist single-choice chips; submits through a hidden input when `name` is set. */
 export function Chips<T extends string>({
   name,
   value,
@@ -29,8 +29,10 @@ export function Chips<T extends string>({
             aria-checked={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              "inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-all duration-200 active:scale-95 [&_svg]:size-4",
-              on ? "bg-tint-soft text-tint-ink shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--tint)_35%,transparent)]" : "bg-subtle text-muted hover:text-foreground",
+              "inline-flex h-10 items-center gap-1.5 rounded-xl border-2 border-border px-3.5 text-[13px] font-bold transition-transform duration-150 active:translate-y-0.5 [&_svg]:size-4",
+              on
+                ? "bg-tint text-on-tint shadow-[2px_2px_0_0_var(--shadow-color)]"
+                : "bg-surface text-foreground hover:-translate-y-0.5",
             )}
           >
             {o.icon}

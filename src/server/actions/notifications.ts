@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { habits, pushSubscriptions, reminders, users } from "@/db/schema";
+import { habits, pushSubscriptions, reminders, users, workspaceMembers } from "@/db/schema";
 import { getCurrentUser, verifySession } from "@/lib/auth/dal";
 import { isValidTimeZone } from "@/lib/dates";
 import { isTime } from "@/lib/reminders";
@@ -62,8 +62,16 @@ export async function saveReminder(input: z.input<typeof reminderSchema>) {
   const { userId } = await verifySession();
   const { id, ...data } = reminderSchema.parse(input);
   if (data.kind === "habit") {
-    const habit = data.refId && (await db.query.habits.findFirst({ where: and(eq(habits.id, data.refId), eq(habits.userId, userId)) }));
-    if (!habit) throw new Error("Habit not found");
+    const habit = data.refId && (await db.query.habits.findFirst({ where: eq(habits.id, data.refId) }));
+    const allowed =
+      habit &&
+      (habit.userId === userId ||
+        (habit.workspaceId &&
+          !!(await db.query.workspaceMembers.findFirst({
+            where: and(eq(workspaceMembers.workspaceId, habit.workspaceId), eq(workspaceMembers.userId, userId)),
+            columns: { id: true },
+          }))));
+    if (!allowed) throw new Error("Habit not found");
   }
   const days = [...new Set(data.days)].sort();
   if (id) {

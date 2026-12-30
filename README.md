@@ -1,8 +1,8 @@
 # track.
 
-A calm, private tracker for habits, money, gym, learning, books, notes, journal and a Vedic horoscope,
-with a progress engine (XP, levels, streaks, achievements) on top. Warm neutral themes with one soft tint
-per section. One owner account per deployment.
+A fast, private tracker for habits, money, gym, learning, books, notes, journal and a Vedic horoscope,
+with a progress engine (XP, levels, streaks, achievements) on top. Styled in **Neo-Brutalist Pop**
+(**Acid Cream**, **Midnight Pop**, **Cocoa Pop**) with invite-only multi-user accounts and shared workspaces.
 See [PLAN.md](PLAN.md) for the design, data model and roadmap.
 
 ## Setup
@@ -47,9 +47,11 @@ Charts are hand-written SVG (`src/components/charts`).
 
 ## Accounts and security
 
-- **Owner account.** Only one account can exist. In production, sign-up is refused unless `OWNER_EMAIL` is set,
-  and then only that email can create it, so a stranger can't claim a fresh deploy before you do.
-  In development `OWNER_EMAIL` is optional.
+- **Invite-only multi-user & workspaces.** The first account created becomes the `owner` (in production, initial
+  sign-up is refused unless `OWNER_EMAIL` is set, and only that email can claim it). Additional users can join
+  only via owner/admin-issued invite links (`/login?invite=…`). Users can create or join shared workspaces
+  (households/teams) to collaborate on habits, budgets, transactions (with split balances), and goals while
+  keeping private data isolated per user. The owner can also issue 24-hour one-time password reset links in Settings.
 - **Login throttling.** Wrong passwords are counted in Postgres (`login_failures`). After 10 failures from one IP,
   or 30 for one email from anywhere, within 15 minutes, logins are refused until the window passes, even with the
   right password. Devices already signed in are unaffected. The IP comes from `X-Forwarded-For`, which Vercel sets;
@@ -58,8 +60,8 @@ Charts are hand-written SVG (`src/components/charts`).
   pages, server actions and API routes also check it against the database (`src/lib/auth/dal.ts`).
 - **Password change signs out other devices.** Each session cookie carries the user's `session_version`; changing the
   password bumps it, so every other cookie stops working on its next request, while the device that changed it stays signed in.
-- **Per-user data.** Every query and write filters on the signed-in user's id, including writes that follow an
-  ownership check (enforced by a test, see *Tests*).
+- **Per-user & per-workspace data.** Every query and write filters on `userId` or verified `workspaceId`, including
+  writes that follow an ownership check (enforced by `src/server/scoped-writes.test.ts`).
 
 ## Your data: export and import
 

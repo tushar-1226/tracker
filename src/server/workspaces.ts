@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { invites, users, workspaceMembers, workspaces, type WorkspaceRole } from "@/db/schema";
+import { invites, passwordResets, users, workspaceMembers, workspaces, type WorkspaceRole } from "@/db/schema";
 
 export type WorkspaceSummary = {
   id: string;
@@ -115,6 +115,24 @@ export async function getInvitePreview(token: string) {
     .from(invites)
     .leftJoin(workspaces, eq(workspaces.id, invites.workspaceId))
     .where(and(eq(invites.token, token), isNull(invites.acceptedAt), gt(invites.expiresAt, new Date())))
+    .limit(1);
+  return row[0] ?? null;
+}
+
+/** Lists all user accounts (owner-only, for password recovery links). */
+export async function listAppUsers() {
+  return db
+    .select({ id: users.id, name: users.name, email: users.email, role: users.role })
+    .from(users);
+}
+
+/** Looks up a valid, unused password reset link. */
+export async function getPasswordResetPreview(token: string) {
+  const row = await db
+    .select({ id: passwordResets.id, email: users.email, name: users.name })
+    .from(passwordResets)
+    .innerJoin(users, eq(users.id, passwordResets.userId))
+    .where(and(eq(passwordResets.token, token), isNull(passwordResets.usedAt), gt(passwordResets.expiresAt, new Date())))
     .limit(1);
   return row[0] ?? null;
 }

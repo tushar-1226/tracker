@@ -13,6 +13,11 @@ export const signupSchema = z.object({
   invite: z.string().trim().optional(),
 });
 
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(1, { error: "Reset token is missing" }),
+  password: z.string().min(8, { error: "At least 8 characters" }),
+});
+
 export type AuthFormState =
   | {
       errors?: Partial<Record<"name" | "email" | "password" | "invite", string[]>>;

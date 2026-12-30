@@ -20,8 +20,8 @@ const SIGN_AT: [number, number][] = [
 export function KundliChart({ ascRashi, planets, label }: { ascRashi: number; planets: Record<number, string[]>; label: string }) {
   return (
     <svg viewBox="0 0 400 400" role="img" aria-label={label} className="h-auto w-full max-w-[420px]">
-      <motion.g stroke="var(--foreground)" strokeOpacity={0.22} strokeWidth={1.5} fill="none" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}>
-        <rect x="1" y="1" width="398" height="398" rx="28" />
+      <motion.g stroke="var(--foreground)" strokeOpacity={0.78} strokeWidth={2} fill="none" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}>
+        <rect x="2" y="2" width="396" height="396" rx="18" />
         <motion.path d="M28 28 L372 372 M372 28 L28 372" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />
         <motion.path d="M200 1 L399 200 L200 399 L1 200 Z" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, delay: 0.15, ease: [0.22, 1, 0.36, 1] }} />
       </motion.g>

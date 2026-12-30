@@ -1,7 +1,7 @@
 import "server-only";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { habitLogs, habits, journalEntries, readingLogs, reminders, studySessions, users, workouts } from "@/db/schema";
+import { habitLogs, habits, journalEntries, readingLogs, reminders, studySessions, users, workspaceMembers, workouts } from "@/db/schema";
 import { isDone, isDue as habitIsDue } from "@/lib/habits/stats";
 import { isDue, localClock } from "@/lib/reminders";
 import { addDays } from "@/lib/dates";
@@ -63,7 +63,15 @@ async function alreadyDone(userId: string, kind: string, refId: string | null, d
   switch (kind) {
     case "habit": {
       if (!refId) return true;
-      const habit = await db.query.habits.findFirst({ where: and(eq(habits.id, refId), eq(habits.userId, userId), isNull(habits.archivedAt)) });
+      const memberships = await db.select({ workspaceId: workspaceMembers.workspaceId }).from(workspaceMembers).where(eq(workspaceMembers.userId, userId));
+      const wsIds = memberships.map((m) => m.workspaceId);
+      const habit = await db.query.habits.findFirst({
+        where: and(
+          eq(habits.id, refId),
+          isNull(habits.archivedAt),
+          wsIds.length ? sql`(${habits.userId} = ${userId} or ${inArray(habits.workspaceId, wsIds)})` : eq(habits.userId, userId),
+        ),
+      });
       if (!habit || habit.type === "quit") return true; // nothing to nudge (or deleted)
       if (!habitIsDue(habit, day) && habit.frequency.kind !== "weekly") return true;
       const log = await db.query.habitLogs.findFirst({ where: and(eq(habitLogs.habitId, refId), eq(habitLogs.date, day)) });

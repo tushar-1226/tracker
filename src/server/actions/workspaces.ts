@@ -5,7 +5,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { invites, users, workspaceMembers, workspaces, WORKSPACE_ROLES } from "@/db/schema";
+import { invites, passwordResets, users, workspaceMembers, workspaces, WORKSPACE_ROLES } from "@/db/schema";
 import { getCurrentUser, verifySession } from "@/lib/auth/dal";
 import { getWorkspaceRole } from "@/server/workspaces";
 
@@ -198,4 +198,20 @@ export async function deleteWorkspace(workspaceId: string) {
 
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+export async function createPasswordReset(targetUserId: string) {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") return { error: "Only the app owner can issue reset links." };
+  const target = await db.query.users.findFirst({ where: eq(users.id, targetUserId), columns: { id: true } });
+  if (!target) return { error: "User not found." };
+  const token = randomBytes(18).toString("base64url");
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  await db.insert(passwordResets).values({
+    token,
+    userId: targetUserId,
+    createdBy: user.id,
+    expiresAt,
+  });
+  return { token };
 }

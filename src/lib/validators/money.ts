@@ -31,6 +31,7 @@ export const transactionSchema = z
       .max(140)
       .optional()
       .transform((v) => v || null),
+    paidByUserId: optionalId,
     repeat: z.enum(["none", "weekly", "monthly", "yearly"]).default("none"),
   })
   .superRefine((v, ctx) => {
@@ -44,6 +45,7 @@ export const transactionSchema = z
     ...v,
     toAccountId: v.type === "transfer" ? v.toAccountId : null,
     categoryId: v.type === "transfer" ? null : v.categoryId,
+    paidByUserId: v.type === "expense" ? v.paidByUserId : null,
   }));
 
 export const accountSchema = z.object({

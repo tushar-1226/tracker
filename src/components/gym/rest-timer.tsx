@@ -1,29 +1,76 @@
 "use client";
 
-import { Minus, Plus, X } from "lucide-react";
+import { Minus, Plus, Volume2, VolumeX, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatDuration } from "@/lib/fitness";
 
 export type Rest = { endsAt: number; total: number } | null;
 
-/** Floating rest countdown. Vibrates (where supported) when it ends. */
+function playChime() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    for (const [offset, freq] of [
+      [0, 587.33],
+      [0.14, 880],
+    ]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + offset);
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.38);
+    }
+    setTimeout(() => void ctx.close(), 1000);
+  } catch {}
+}
+
+/** Floating rest countdown with optional Web Audio chime and vibration when it ends. */
 export function RestTimer({ rest, onChange }: { rest: Rest; onChange: (rest: Rest) => void }) {
   const [now, setNow] = useState(() => Date.now());
+  const [sound, setSound] = useState(() => {
+    try {
+      return localStorage.getItem("track:rest-sound") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const rangRef = useRef<number | null>(null);
+
+  const toggleSound = () => {
+    const next = !sound;
+    setSound(next);
+    try {
+      localStorage.setItem("track:rest-sound", next ? "1" : "0");
+    } catch {}
+  };
 
   useEffect(() => {
-    if (!rest) return;
+    if (!rest) {
+      rangRef.current = null;
+      return;
+    }
     const id = setInterval(() => {
       const t = Date.now();
       setNow(t);
-      if (t >= rest.endsAt) {
+      if (t >= rest.endsAt && rangRef.current !== rest.endsAt) {
+        rangRef.current = rest.endsAt;
         if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([120, 80, 120]);
+        if (sound) playChime();
         clearInterval(id);
         setTimeout(() => onChange(null), 1500);
       }
     }, 250);
     return () => clearInterval(id);
-  }, [rest, onChange]);
+  }, [rest, onChange, sound]);
 
   const left = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0;
   const progress = rest ? Math.min(1, 1 - (rest.endsAt - now) / (rest.total * 1000)) : 0;
@@ -36,19 +83,27 @@ export function RestTimer({ rest, onChange }: { rest: Rest; onChange: (rest: Res
           initial={{ y: 40, opacity: 0, scale: 0.95 }}
           animate={{ y: 0, opacity: 1, scale: 1 }}
           exit={{ y: 40, opacity: 0, scale: 0.95 }}
-          transition={{ type: "spring", stiffness: 400, damping: 32 }}
-          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(6.25rem+env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2"
+          transition={{ type: "spring", stiffness: 450, damping: 32 }}
+          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2 sm:bottom-6"
           role="timer"
           aria-live="polite"
         >
-          <div className="relative flex items-center gap-1 overflow-hidden rounded-full bg-foreground py-1.5 pr-1.5 pl-5 text-background shadow-2xl shadow-black/20">
+          <div className="relative flex items-center gap-1 overflow-hidden rounded-2xl border-2 border-border bg-foreground py-1.5 pr-1.5 pl-4 text-background shadow-[4px_4px_0_0_var(--tint)]">
             <motion.span
-              className="absolute inset-y-0 left-0 bg-background/15"
+              className="absolute inset-y-0 left-0 bg-tint/25"
               animate={{ width: `${progress * 100}%` }}
               transition={{ ease: "linear", duration: 0.25 }}
             />
-            <span className="relative mr-2 text-xs opacity-70">{left === 0 ? "Go" : "Rest"}</span>
-            <span className="tabular relative mr-2 min-w-12 text-lg font-medium">{formatDuration(left)}</span>
+            <span className="relative mr-1.5 text-xs font-bold opacity-80">{left === 0 ? "Go!" : "Rest"}</span>
+            <span className="tabular relative mr-2 min-w-12 text-lg font-black">{formatDuration(left)}</span>
+            <button
+              type="button"
+              aria-label={sound ? "Mute timer chime" : "Enable timer chime"}
+              onClick={toggleSound}
+              className="relative inline-flex size-8 items-center justify-center rounded-xl transition-colors hover:bg-background/15"
+            >
+              {sound ? <Volume2 className="size-4" /> : <VolumeX className="size-4 opacity-60" />}
+            </button>
             {[
               { label: "15 seconds less", icon: Minus, fn: () => adjust(-15) },
               { label: "15 seconds more", icon: Plus, fn: () => adjust(15) },
@@ -59,7 +114,7 @@ export function RestTimer({ rest, onChange }: { rest: Rest; onChange: (rest: Res
                 type="button"
                 aria-label={label}
                 onClick={fn}
-                className="relative inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-background/15"
+                className="relative inline-flex size-8 items-center justify-center rounded-xl transition-colors hover:bg-background/15"
               >
                 <Icon className="size-4" />
               </button>

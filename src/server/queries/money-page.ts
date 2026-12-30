@@ -1,5 +1,8 @@
 import "server-only";
+import { eq } from "drizzle-orm";
 import type { TxnDraft } from "@/components/money/money-context";
+import { db } from "@/db";
+import { users, workspaceMembers } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { listAccounts, listCategories, prepareMoney } from "./money";
 import { getToday } from "@/server/today";
@@ -13,9 +16,16 @@ export async function loadMoneyBase() {
     resolveActiveWorkspaceId(user.id, user.activeWorkspaceId),
   ]);
   await prepareMoney(user.id, today, workspaceId);
-  const [accounts, categories] = await Promise.all([
+  const [accounts, categories, members] = await Promise.all([
     listAccounts(user.id, workspaceId),
     listCategories(user.id, workspaceId),
+    workspaceId
+      ? db
+          .select({ id: users.id, name: users.name })
+          .from(workspaceMembers)
+          .innerJoin(users, eq(users.id, workspaceMembers.userId))
+          .where(eq(workspaceMembers.workspaceId, workspaceId))
+      : Promise.resolve([]),
   ]);
   return {
     user,
@@ -33,6 +43,8 @@ export async function loadMoneyBase() {
         archived: a.archivedAt !== null,
       })),
       categories: categories.map((c) => ({ id: c.id, name: c.name, kind: c.kind, icon: c.icon })),
+      members,
+      currentUserId: user.id,
       currency: user.settings.currency ?? "INR",
       today,
     },

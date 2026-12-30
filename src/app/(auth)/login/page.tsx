@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { hasAnyUser } from "@/server/queries/users";
-import { getInvitePreview } from "@/server/workspaces";
+import { getInvitePreview, getPasswordResetPreview } from "@/server/workspaces";
 import { AuthForm } from "./auth-form";
 
 export const metadata: Metadata = { title: "Log in" };
@@ -10,13 +10,17 @@ export const metadata: Metadata = { title: "Log in" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ invite?: string }>;
+  searchParams: Promise<{ invite?: string; reset?: string }>;
 }) {
   await connection();
-  const [{ invite: inviteParam }, hasUser] = await Promise.all([searchParams, hasAnyUser()]);
+  const [{ invite: inviteParam, reset: resetParam }, hasUser] = await Promise.all([searchParams, hasAnyUser()]);
   const inviteToken = inviteParam?.trim() || undefined;
-  const invite = inviteToken ? await getInvitePreview(inviteToken) : null;
-  const mode = !hasUser || inviteToken ? "signup" : "login";
+  const resetToken = resetParam?.trim() || undefined;
+  const [invite, reset] = await Promise.all([
+    inviteToken ? getInvitePreview(inviteToken) : Promise.resolve(null),
+    resetToken ? getPasswordResetPreview(resetToken) : Promise.resolve(null),
+  ]);
+  const mode = resetToken ? "reset" : !hasUser || inviteToken ? "signup" : "login";
 
   return (
     <div className="relative grid min-h-dvh lg:grid-cols-2">
@@ -48,6 +52,8 @@ export default async function LoginPage({
             hasUser={hasUser}
             inviteToken={inviteToken}
             invitePreview={invite ? { email: invite.email, workspaceName: invite.workspaceName } : null}
+            resetToken={resetToken}
+            resetEmail={reset?.email ?? null}
           />
         </div>
       </section>

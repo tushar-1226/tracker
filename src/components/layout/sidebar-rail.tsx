@@ -1,10 +1,11 @@
 "use client";
 
-import { LogOut, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { GripVertical, LogOut, Menu, Minus, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ROUTE_TO_WIDGET } from "@/lib/dashboard/widgets";
 import type { Day } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { logout } from "@/server/actions/auth";
@@ -16,15 +17,38 @@ import { sectionOf } from "./section-scope";
 import { ThemeToggle } from "./theme-toggle";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 
-const RAIL_KEY = "track:rail-collapsed";
-const RAIL_EVENT = "track:rail-toggle";
+type RailMode = "expanded" | "icons" | "hidden";
+const RAIL_KEY = "track:rail-mode";
+const RAIL_POS_KEY = "track:rail-pos";
+const RAIL_EVENT = "track:rail-mode-change";
+const RAIL_POS_EVENT = "track:rail-pos-change";
+const DEFAULT_POS = { x: 12, y: 12 };
+let cachedPosRaw: string | null = null;
+let cachedPos: { x: number; y: number } = DEFAULT_POS;
 
-function readCollapsed() {
+function readMode(): RailMode {
   try {
-    return localStorage.getItem(RAIL_KEY) === "1";
+    const v = localStorage.getItem(RAIL_KEY);
+    return v === "icons" || v === "hidden" ? v : "expanded";
   } catch {
-    return false;
+    return "expanded";
   }
+}
+
+function readPos(): { x: number; y: number } {
+  try {
+    const raw = localStorage.getItem(RAIL_POS_KEY);
+    if (raw === cachedPosRaw) return cachedPos;
+    cachedPosRaw = raw;
+    if (raw) {
+      const parsed = JSON.parse(raw) as { x?: number; y?: number };
+      if (typeof parsed.x === "number" && typeof parsed.y === "number") {
+        cachedPos = { x: Math.max(8, parsed.x), y: Math.max(8, parsed.y) };
+        return cachedPos;
+      }
+    }
+  } catch {}
+  return DEFAULT_POS;
 }
 
 function subscribeRail(cb: () => void) {
@@ -36,15 +60,38 @@ function subscribeRail(cb: () => void) {
   };
 }
 
-function toggleCollapsed() {
+function subscribePos(cb: () => void) {
+  window.addEventListener(RAIL_POS_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(RAIL_POS_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+
+function savePos(pos: { x: number; y: number }) {
   try {
-    localStorage.setItem(RAIL_KEY, readCollapsed() ? "0" : "1");
+    localStorage.setItem(RAIL_POS_KEY, JSON.stringify(pos));
+  } catch {}
+  window.dispatchEvent(new Event(RAIL_POS_EVENT));
+}
+
+function setMode(next: RailMode) {
+  try {
+    localStorage.setItem(RAIL_KEY, next);
   } catch {}
   window.dispatchEvent(new Event(RAIL_EVENT));
 }
 
+const RAIL_WIDTH_PX: Record<RailMode, string> = {
+  expanded: "260px",
+  icons: "92px",
+  hidden: "0px",
+};
+
 /**
- * Neo-Brutalist Pop Collapsible Sidebar Rail for desktop & tablet (md+).
+ * Floating Neo-Brutalist Sidebar directly on the canvas (md+).
+ * Supports 3 states: expanded -> icon rail -> minimized pill, and can be dragged around the canvas.
  */
 export function SidebarRail({
   userName,
@@ -65,21 +112,101 @@ export function SidebarRail({
 }) {
   const pathname = usePathname();
   const palette = useCommandPalette();
-  const collapsed = useSyncExternalStore(subscribeRail, readCollapsed, () => false);
+  const mode = useSyncExternalStore<RailMode>(subscribeRail, readMode, (): RailMode => "expanded");
+  const collapsed = mode === "icons";
+
+  const savedPos = useSyncExternalStore(subscribePos, readPos, () => DEFAULT_POS);
+  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const pos = dragPos ?? savedPos;
+  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
+  const asideRef = useRef<HTMLElement>(null);
+
+  // Sync CSS variable --rail-w so non-canvas sub-pages pad cleanly away from the floating sidebar.
+  useEffect(() => {
+    document.documentElement.style.setProperty("--rail-w", RAIL_WIDTH_PX[mode]);
+  }, [mode]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key?.toLowerCase() === "b" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setMode(mode === "expanded" ? "icons" : mode === "icons" ? "hidden" : "expanded");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mode]);
+
+  const onDragStart = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest("button, a")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { startX: e.clientX, startY: e.clientY, origX: pos.x, origY: pos.y };
+  };
+
+  const onDragMove = (e: React.PointerEvent) => {
+    if (!dragRef.current) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    const nx = Math.max(8, Math.min(window.innerWidth - 100, dragRef.current.origX + dx));
+    const ny = Math.max(8, Math.min(window.innerHeight - 100, dragRef.current.origY + dy));
+    setDragPos({ x: nx, y: ny });
+  };
+
+  const onDragEnd = (e: React.PointerEvent) => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    if (dragPos) {
+      savePos(dragPos);
+      setDragPos(null);
+    }
+  };
+
+  if (mode === "hidden") {
+    return (
+      <div
+        style={{ left: pos.x, top: pos.y }}
+        className="fixed z-30 hidden items-center gap-1.5 md:flex"
+      >
+        <button
+          type="button"
+          onClick={() => setMode("expanded")}
+          aria-label="Open sidebar (⌘B)"
+          title="Open sidebar (⌘B)"
+          className="inline-flex h-10 items-center gap-2 rounded-xl border-2 border-border bg-surface px-3 text-xs font-black shadow-[3px_3px_0_0_var(--shadow-color)] transition-transform hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none"
+        >
+          <Menu className="size-4" />
+          <span>track.</span>
+        </button>
+        <QuickAdd today={today} units={units} className="size-10 rounded-xl" />
+      </div>
+    );
+  }
 
   return (
     <aside
+      ref={asideRef}
       aria-label="Sidebar navigation"
+      style={{ left: pos.x, top: pos.y }}
       className={cn(
-        "hidden md:flex md:sticky md:top-0 md:h-dvh md:shrink-0 md:flex-col md:p-3 transition-[width] duration-250 ease-out-expo",
-        collapsed ? "md:w-[92px]" : "md:w-[264px]",
+        "fixed z-30 hidden max-h-[calc(100dvh-1.5rem)] flex-col md:flex transition-[width] duration-250 ease-out-expo",
+        collapsed ? "w-[74px]" : "w-[238px]",
       )}
     >
-      <div className="flex h-full flex-col overflow-hidden rounded-2xl border-2 border-border bg-surface p-3 shadow-[4px_4px_0_0_var(--shadow-color)]">
-        {/* Brand + collapse toggle */}
-        <div className={cn("flex items-center gap-2 px-1 pt-0.5", collapsed ? "flex-col" : "justify-between")}>
-          <Link href="/" className="group flex items-center gap-2.5 text-lg font-extrabold tracking-tight">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border-2 border-border bg-tint text-base font-black text-on-tint shadow-[2px_2px_0_0_var(--shadow-color)] transition-transform group-hover:-translate-y-0.5">
+      <div className="flex max-h-full flex-col overflow-hidden rounded-2xl border-2 border-border bg-surface p-2.5 shadow-[4px_4px_0_0_var(--shadow-color)]">
+        {/* Draggable Sidebar Header + Collapse / Minimize controls */}
+        <div
+          onPointerDown={onDragStart}
+          onPointerMove={onDragMove}
+          onPointerUp={onDragEnd}
+          title="Drag sidebar anywhere on canvas"
+          className={cn(
+            "flex cursor-grab items-center gap-1.5 px-1 pt-0.5 active:cursor-grabbing",
+            collapsed ? "flex-col" : "justify-between",
+          )}
+        >
+          <Link href="/" className="group flex items-center gap-2 text-base font-extrabold tracking-tight">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border-2 border-border bg-tint text-sm font-black text-on-tint shadow-[2px_2px_0_0_var(--shadow-color)]">
               t
             </span>
             {!collapsed && (
@@ -88,39 +215,50 @@ export function SidebarRail({
               </span>
             )}
           </Link>
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl border-2 border-transparent text-muted transition-colors hover:border-border hover:bg-subtle hover:text-foreground"
-          >
-            {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setMode(collapsed ? "expanded" : "icons")}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse to icons"}
+              title={collapsed ? "Expand sidebar" : "Collapse to icons"}
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg border-2 border-border bg-subtle text-foreground transition-transform hover:translate-y-0.5"
+            >
+              {collapsed ? <PanelLeftOpen className="size-3.5" /> : <PanelLeftClose className="size-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("hidden")}
+              aria-label="Hide sidebar (⌘B)"
+              title="Hide sidebar (⌘B)"
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg border-2 border-border bg-surface text-foreground transition-transform hover:translate-y-0.5"
+            >
+              <Minus className="size-3.5" />
+            </button>
+          </div>
         </div>
 
         {/* Space switcher */}
         {!collapsed && workspaces.length > 0 && (
-          <div className="mt-3 px-1">
+          <div className="mt-2 px-0.5">
             <WorkspaceSwitcher
               workspaces={workspaces}
               activeWorkspaceId={activeWorkspaceId}
-              className="h-9 w-full justify-between rounded-xl border-2 border-border bg-subtle px-3 font-semibold"
+              className="h-8 w-full justify-between rounded-xl border-2 border-border bg-subtle px-2.5 font-semibold"
             />
           </div>
         )}
 
         {/* Quick-Add + Command Search */}
-        <div className={cn("mt-3 flex gap-2 px-1", collapsed ? "flex-col items-center" : "items-center")}>
-          <QuickAdd today={today} units={units} className={cn("h-9 rounded-xl", collapsed ? "w-10" : "w-9 shrink-0")} />
+        <div className={cn("mt-2 flex gap-1.5 px-0.5", collapsed ? "flex-col items-center" : "items-center")}>
+          <QuickAdd today={today} units={units} className={cn("h-8 rounded-xl", collapsed ? "w-9" : "w-8 shrink-0")} />
           <button
             type="button"
             onClick={palette.open}
             aria-label="Search (⌘K)"
             title="Search (⌘K)"
             className={cn(
-              "inline-flex h-9 items-center gap-2 rounded-xl border-2 border-border bg-subtle text-xs font-semibold text-foreground shadow-[2px_2px_0_0_var(--shadow-color)] transition-transform hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0_0_var(--shadow-color)]",
-              collapsed ? "w-10 justify-center px-0" : "flex-1 px-3",
+              "inline-flex h-8 items-center gap-2 rounded-xl border-2 border-border bg-subtle text-xs font-semibold text-foreground shadow-[2px_2px_0_0_var(--shadow-color)] transition-transform hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none",
+              collapsed ? "w-9 justify-center px-0" : "flex-1 px-2.5",
             )}
           >
             <Search className="size-3.5 shrink-0" />
@@ -133,29 +271,37 @@ export function SidebarRail({
           </button>
         </div>
 
-        {/* Nav sections */}
-        <nav className="mt-4 flex-1 space-y-4 overflow-y-auto px-1 pb-2" data-lenis-prevent>
+        {/* Compact nav sections (draggable onto Dashboard canvas) */}
+        <nav className="mt-2.5 flex-1 space-y-2 overflow-y-auto px-0.5 pb-1" data-lenis-prevent>
           {NAV_SECTIONS.map((section) => (
             <div key={section.title}>
               {!collapsed && (
-                <p className="mb-1.5 px-2 text-[10.5px] font-extrabold tracking-widest text-muted uppercase">
+                <p className="mb-0.5 px-2 text-[9.5px] font-extrabold tracking-widest text-muted uppercase">
                   {section.title}
                 </p>
               )}
-              <ul className="space-y-1">
+              <ul className="space-y-0.5">
                 {section.items.map((item) => {
                   const active = isActive(pathname, item.href);
+                  const widgetKind = ROUTE_TO_WIDGET[item.href];
                   return (
                     <li key={item.href}>
                       <Link
                         href={item.href}
                         data-section={sectionOf(item.href)}
-                        title={collapsed ? item.label : undefined}
+                        title={collapsed ? `${item.label} (drag to canvas)` : widgetKind ? "Drag onto canvas to add widget" : item.label}
                         aria-current={active ? "page" : undefined}
+                        draggable={!!widgetKind}
+                        onDragStart={(e) => {
+                          if (!widgetKind) return;
+                          e.dataTransfer.setData("application/x-track-widget", widgetKind);
+                          e.dataTransfer.setData("text/plain", widgetKind);
+                          e.dataTransfer.effectAllowed = "copy";
+                        }}
                         className={cn(
-                          "group relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-[13.5px] font-bold transition-colors",
+                          "group relative flex items-center gap-2 rounded-xl px-2 py-1 text-[12.5px] font-bold transition-colors",
                           collapsed && "justify-center px-0",
-                          active ? "text-on-tint" : "text-foreground/80 hover:text-foreground",
+                          active ? "text-on-tint" : "text-foreground/85 hover:text-foreground",
                         )}
                       >
                         {active && (
@@ -168,13 +314,20 @@ export function SidebarRail({
                         )}
                         <span
                           className={cn(
-                            "relative flex size-7 shrink-0 items-center justify-center rounded-lg border-2 transition-transform duration-150 group-hover:-translate-y-0.5",
+                            "relative flex size-6 shrink-0 items-center justify-center rounded-lg border-2 transition-transform duration-150 group-hover:-translate-y-0.5",
                             active ? "border-border bg-surface text-foreground" : "border-border/30 bg-subtle text-foreground",
                           )}
                         >
-                          <item.icon className="size-4" strokeWidth={2.2} />
+                          <item.icon className="size-3.5" strokeWidth={2.2} />
                         </span>
-                        {!collapsed && <span className="relative truncate">{item.label}</span>}
+                        {!collapsed && (
+                          <>
+                            <span className="relative truncate">{item.label}</span>
+                            {widgetKind && (
+                              <GripVertical className="relative ml-auto size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-50" />
+                            )}
+                          </>
+                        )}
                       </Link>
                     </li>
                   );
@@ -185,19 +338,19 @@ export function SidebarRail({
         </nav>
 
         {/* Bottom footer */}
-        <div className={cn("mt-2 border-t-2 border-border pt-3", collapsed ? "flex flex-col items-center gap-2" : "flex items-center gap-2 px-1")}>
+        <div className={cn("mt-1 border-t-2 border-border pt-2", collapsed ? "flex flex-col items-center gap-1.5" : "flex items-center gap-1.5 px-0.5")}>
           <Link
             href="/progress"
             title={`${userName} · Level ${level}`}
-            className={cn("group flex min-w-0 items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-subtle", !collapsed && "flex-1")}
+            className={cn("group flex min-w-0 items-center gap-2 rounded-xl p-1 transition-colors hover:bg-subtle", !collapsed && "flex-1")}
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-border bg-tint text-xs font-black text-on-tint shadow-[2px_2px_0_0_var(--shadow-color)]">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border-2 border-border bg-tint text-xs font-black text-on-tint shadow-[2px_2px_0_0_var(--shadow-color)]">
               {userName.charAt(0).toUpperCase()}
             </span>
             {!collapsed && (
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-bold">{userName}</span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-[10.5px] font-semibold text-muted">
+                <span className="mt-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-muted">
                   LVL {level}
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full border border-border bg-subtle">
                     <span className="block h-full bg-tint" style={{ width: `${Math.max(8, levelProgress * 100)}%` }} />

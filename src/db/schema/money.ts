@@ -86,6 +86,8 @@ export const transactions = pgTable(
     date: text("date").notNull(),
     note: text("note"),
     recurringId: text("recurring_id").references(() => recurringRules.id, { onDelete: "set null" }),
+    /** Who actually paid in a shared workspace (defaults to userId). */
+    paidByUserId: text("paid_by_user_id").references(() => users.id, { onDelete: "set null" }),
     /** Set for entries made on the device, so an offline retry can't create a duplicate. */
     clientId: text("client_id"),
     createdAt: createdAt(),

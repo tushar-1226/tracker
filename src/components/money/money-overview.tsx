@@ -27,6 +27,7 @@ export function MoneyOverview({
   categorySpend,
   recent,
   recurring,
+  split = [],
 }: {
   netWorth: number;
   netWorthSeries: { month: MonthKey; value: number }[];
@@ -34,6 +35,7 @@ export function MoneyOverview({
   categorySpend: { categoryId: string | null; total: number }[];
   recent: TxnRow[];
   recurring: Awaited<ReturnType<typeof listRecurring>>;
+  split?: { userId: string; name: string; paid: number; net: number }[];
 }) {
   const { money, category, openTransaction, openAccount } = useMoney();
   const compact = (v: number) => money(v, { compact: true });
@@ -214,7 +216,25 @@ export function MoneyOverview({
             </div>
           </Card>
         </Reveal>
-        <Reveal delay={0.05}>
+        <Reveal delay={0.05} className="space-y-4">
+          {split.length > 1 && (
+            <Card>
+              <CardLabel>Workspace split · {monthLabel(thisMonth.month, "short")}</CardLabel>
+              <div className="mt-3 space-y-2.5">
+                {split.map((m) => (
+                  <div key={m.userId} className="flex items-center justify-between gap-2 rounded-xl border-2 border-border/25 bg-subtle/40 px-3 py-2 text-xs">
+                    <div>
+                      <p className="font-bold">{m.name}</p>
+                      <p className="text-muted">Paid {money(m.paid)}</p>
+                    </div>
+                    <span className="tabular font-black">
+                      {m.net >= 0 ? `+${money(m.net)}` : `−${money(Math.abs(m.net))}`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
           <RecurringList rules={recurring} />
         </Reveal>
       </div>

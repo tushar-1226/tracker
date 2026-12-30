@@ -64,9 +64,9 @@ export function Heatmap({
                     key={day}
                     title={outside ? undefined : (describe?.(day, level) ?? day)}
                     className={cn(
-                      "size-[11px] rounded-[3px] animate-[cell-in_500ms_var(--ease-out-expo)_both]",
-                      future ? "bg-transparent" : level && !beforeStart ? "bg-tint" : "bg-hairline",
-                      day === end && "ring-1 ring-tint ring-offset-1 ring-offset-background",
+                      "size-[11px] rounded-[2px] animate-[cell-in_400ms_var(--ease-out-expo)_both]",
+                      future ? "bg-transparent" : level && !beforeStart ? "border border-border/50 bg-tint" : "border border-border/20 bg-subtle",
+                      day === end && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
                     )}
                     style={{
                       opacity: beforeStart ? 0.4 : !outside && level ? OPACITY[level] : 1,

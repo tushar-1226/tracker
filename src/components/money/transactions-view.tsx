@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import { type MonthKey, monthOf } from "@/lib/money/math";
 import { cn } from "@/lib/utils";
+import { CsvImportDialog } from "./csv-import-dialog";
 import { useMoney } from "./money-context";
 import { TransactionList, type TxnRow } from "./transaction-list";
 
@@ -50,9 +51,12 @@ export function TransactionsView({ month, txns }: { month: MonthKey; txns: TxnRo
       </Reveal>
       <Reveal className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-4xl leading-[0.9] font-semibold tracking-tight md:text-7xl">Transactions</h1>
-        <Button onClick={() => openTransaction()}>
-          <Plus /> Add
-        </Button>
+        <div className="flex gap-2">
+          <CsvImportDialog />
+          <Button onClick={() => openTransaction()}>
+            <Plus /> Add
+          </Button>
+        </div>
       </Reveal>
 
       {/* Filters: one row, above everything they scope. */}

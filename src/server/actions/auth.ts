@@ -6,12 +6,13 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { invites, users, workspaceMembers } from "@/db/schema";
+import { invites, passwordResets, users, workspaceMembers } from "@/db/schema";
 import { createSession, deleteSession } from "@/lib/auth/session";
 import { clearLoginFailures, clientIp, loginBlockedUntil, recordLoginFailure, throttleKeys } from "@/server/login-throttle";
 import {
   type AuthFormState,
   loginSchema,
+  resetPasswordSchema,
   signupSchema,
 } from "@/lib/validators/auth";
 
@@ -141,6 +142,39 @@ export async function signup(
     if (isUniqueViolation(e)) return { message: "An account with this email already exists. Log in instead.", values };
     console.error("signup failed:", e);
     return { message: TRY_AGAIN, values };
+  }
+  redirect("/");
+}
+
+export async function resetPasswordWithToken(
+  _state: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const parsed = resetPasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors };
+
+  const { token, password } = parsed.data;
+  let sessionUser: { id: string; version: number } | null = null;
+  try {
+    const passwordHash = await bcrypt.hash(password, 12);
+    sessionUser = await db.transaction(async (tx) => {
+      const row = await tx.query.passwordResets.findFirst({
+        where: and(eq(passwordResets.token, token), isNull(passwordResets.usedAt), gt(passwordResets.expiresAt, new Date())),
+      });
+      if (!row) return null;
+      await tx.update(passwordResets).set({ usedAt: new Date() }).where(and(eq(passwordResets.id, row.id), eq(passwordResets.userId, row.userId)));
+      const [updated] = await tx
+        .update(users)
+        .set({ passwordHash, sessionVersion: sql`${users.sessionVersion} + 1` })
+        .where(eq(users.id, row.userId))
+        .returning({ id: users.id, version: users.sessionVersion });
+      return updated ?? null;
+    });
+    if (!sessionUser) return { message: "This password reset link is invalid or has expired." };
+    await createSession(sessionUser.id, sessionUser.version);
+  } catch (e) {
+    console.error("reset password failed:", e);
+    return { message: TRY_AGAIN };
   }
   redirect("/");
 }

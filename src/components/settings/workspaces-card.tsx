@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, LogOut, Plus, Shield, Ticket, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
+import { Check, Copy, KeyRound, LogOut, Plus, Shield, Ticket, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import type { WorkspaceRole } from "@/db/schema";
 import {
   acceptWorkspaceInvite,
   createInvite,
+  createPasswordReset,
   createWorkspace,
   deleteWorkspace,
   leaveWorkspace,
@@ -35,6 +36,8 @@ type WorkspaceDetails = {
   pendingInvites: PendingInvite[];
 } | null;
 
+type AppUser = { id: string; name: string; email: string; role: string };
+
 export function WorkspacesCard({
   currentUserId,
   userRole,
@@ -42,6 +45,7 @@ export function WorkspacesCard({
   activeWorkspaceId,
   activeDetails,
   appInvites,
+  appUsers = [],
 }: {
   currentUserId: string;
   userRole: string;
@@ -49,6 +53,7 @@ export function WorkspacesCard({
   activeWorkspaceId: string | null;
   activeDetails: WorkspaceDetails;
   appInvites: PendingInvite[];
+  appUsers?: AppUser[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -419,6 +424,49 @@ export function WorkspacesCard({
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Owner password recovery links */}
+      {userRole === "owner" && appUsers.length > 1 && (
+        <div className="space-y-2 border-t-2 border-border/20 pt-5">
+          <div className="flex items-center gap-2 text-sm font-bold">
+            <KeyRound className="size-4 text-tint" />
+            Password recovery
+          </div>
+          <p className="text-xs text-muted">Issue a 24-hour one-time password reset link for any member.</p>
+          <div className="space-y-1.5">
+            {appUsers
+              .filter((u) => u.id !== currentUserId)
+              .map((u) => (
+                <div key={u.id} className="flex items-center justify-between gap-2 rounded-xl border-2 border-border/30 bg-subtle/40 px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">{u.name}</p>
+                    <p className="truncate text-muted">{u.email}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() =>
+                      startTransition(async () => {
+                        const res = await createPasswordReset(u.id);
+                        if ("error" in res && res.error) return setError(res.error);
+                        if ("token" in res && res.token) {
+                          const url = `${window.location.origin}/login?reset=${encodeURIComponent(res.token)}`;
+                          setLastLink(url);
+                          await navigator.clipboard.writeText(url);
+                          setCopiedId(`reset-${u.id}`);
+                          setTimeout(() => setCopiedId(null), 2000);
+                        }
+                      })
+                    }
+                    className="shrink-0 rounded-lg border-2 border-border bg-surface px-2.5 py-1 font-bold"
+                  >
+                    {copiedId === `reset-${u.id}` ? "Reset link copied" : "Copy reset link"}
+                  </button>
+                </div>
+              ))}
+          </div>
         </div>
       )}
 

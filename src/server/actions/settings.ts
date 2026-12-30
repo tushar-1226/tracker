@@ -8,9 +8,15 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { createSession } from "@/lib/auth/session";
-import { prefsSchema } from "@/lib/validators/settings";
+import { dashboardLayoutSchema, prefsSchema } from "@/lib/validators/settings";
 
-/** Merges preference changes into the user's settings. */
+/** Saves the user's customized dashboard canvas widgets. */
+export async function saveDashboardLayout(widgets: z.input<typeof dashboardLayoutSchema>) {
+  const user = await getCurrentUser();
+  const dashboardWidgets = dashboardLayoutSchema.parse(widgets);
+  await db.update(users).set({ settings: { ...user.settings, dashboardWidgets } }).where(eq(users.id, user.id));
+  refresh();
+}
 export async function updatePreferences(patch: z.input<typeof prefsSchema>) {
   const user = await getCurrentUser();
   const data = prefsSchema.parse(patch);

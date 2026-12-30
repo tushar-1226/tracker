@@ -3,7 +3,7 @@
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { ArrowLeft, Bold, Code, Heading2, Italic, List, ListOrdered, LoaderCircle, Pin, Quote, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bold, BookOpen, Code, GraduationCap, Heading2, Italic, List, ListOrdered, LoaderCircle, Pin, Quote, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,16 +11,22 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/
 import { cn } from "@/lib/utils";
 import { deleteNote, saveNote, setNotePinned } from "@/server/actions/notes";
 
-type Snapshot = { title: string; content: Record<string, unknown> | null; text: string; tags: string[] };
+type Snapshot = { title: string; content: Record<string, unknown> | null; text: string; tags: string[]; bookId: string | null; skillId: string | null };
 
 export function NoteEditor({
   note,
+  books = [],
+  skills = [],
 }: {
-  note: { id: string; title: string; content: Record<string, unknown> | null; tags: string[]; pinned: boolean; updatedAt: number };
+  note: { id: string; title: string; content: Record<string, unknown> | null; tags: string[]; pinned: boolean; bookId?: string | null; skillId?: string | null; updatedAt: number };
+  books?: { id: string; title: string }[];
+  skills?: { id: string; name: string }[];
 }) {
   const [title, setTitle] = useState(note.title);
   const [tags, setTags] = useState(note.tags);
   const [tagInput, setTagInput] = useState("");
+  const [bookId, setBookId] = useState<string | null>(note.bookId ?? null);
+  const [skillId, setSkillId] = useState<string | null>(note.skillId ?? null);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [pinned, setPinned] = useState(note.pinned);
   const [, startTransition] = useTransition();
@@ -28,7 +34,7 @@ export function NoteEditor({
   // ---------- Autosave ----------
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<Snapshot | null>(null);
-  const latest = useRef<Snapshot>({ title: note.title, content: note.content, text: "", tags: note.tags });
+  const latest = useRef<Snapshot>({ title: note.title, content: note.content, text: "", tags: note.tags, bookId: note.bookId ?? null, skillId: note.skillId ?? null });
 
   const flush = async () => {
     timer.current = null;
@@ -160,6 +166,55 @@ export function NoteEditor({
           className="h-7 w-20 bg-transparent text-xs outline-none placeholder:text-muted"
         />
       </div>
+
+      {(books.length > 0 || skills.length > 0) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {books.length > 0 && (
+            <label className="inline-flex h-8 items-center gap-1.5 rounded-lg border-2 border-border/30 bg-subtle px-2.5 text-xs font-medium">
+              <BookOpen className="size-3.5 text-muted" />
+              <select
+                aria-label="Link to book"
+                value={bookId ?? ""}
+                onChange={(e) => {
+                  const next = e.target.value || null;
+                  setBookId(next);
+                  schedule({ bookId: next });
+                }}
+                className="max-w-[160px] bg-transparent outline-none"
+              >
+                <option value="">No linked book</option>
+                {books.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {skills.length > 0 && (
+            <label className="inline-flex h-8 items-center gap-1.5 rounded-lg border-2 border-border/30 bg-subtle px-2.5 text-xs font-medium">
+              <GraduationCap className="size-3.5 text-muted" />
+              <select
+                aria-label="Link to skill"
+                value={skillId ?? ""}
+                onChange={(e) => {
+                  const next = e.target.value || null;
+                  setSkillId(next);
+                  schedule({ skillId: next });
+                }}
+                className="max-w-[160px] bg-transparent outline-none"
+              >
+                <option value="">No linked skill</option>
+                {skills.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
 
       {editor && <Toolbar editor={editor} />}
       <div className="mt-4" data-lenis-prevent>

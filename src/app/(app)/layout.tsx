@@ -1,5 +1,6 @@
 import { CommandPaletteProvider } from "@/components/layout/command-palette";
 import { AppHeader } from "@/components/layout/app-header";
+import { AppMain } from "@/components/layout/app-main";
 import { Dock } from "@/components/layout/dock";
 import { SectionScope } from "@/components/layout/section-scope";
 import { SidebarRail } from "@/components/layout/sidebar-rail";
@@ -29,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <SectionScope>
         <OutboxSync />
         <TimezoneSync serverTimeZone={timeZone} storedTimeZone={user.settings.timeZone} />
-        <div className="md:flex md:min-h-dvh">
+        <div className="min-h-dvh">
           <SidebarRail
             userName={user.name}
             level={level.level}
@@ -39,20 +40,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             today={today}
             units={user.settings.units ?? "kg"}
           />
-          <div className="min-w-0 flex-1">
-            <AppHeader
-              userName={user.name}
-              level={level.level}
-              levelProgress={level.progress}
-              workspaces={workspaces}
-              activeWorkspaceId={activeWorkspaceId}
-              today={today}
-              units={user.settings.units ?? "kg"}
-            />
-            <main className="min-h-dvh pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-14">
-              <div className="mx-auto w-full max-w-6xl px-4 pt-5 md:px-8 md:pt-8">{children}</div>
-            </main>
-          </div>
+          <AppHeader
+            userName={user.name}
+            level={level.level}
+            levelProgress={level.progress}
+            workspaces={workspaces}
+            activeWorkspaceId={activeWorkspaceId}
+            today={today}
+            units={user.settings.units ?? "kg"}
+          />
+          <AppMain>{children}</AppMain>
         </div>
         <Dock userName={user.name} level={level.level} levelProgress={level.progress} />
         <AchievementToaster unlocks={unseen} />

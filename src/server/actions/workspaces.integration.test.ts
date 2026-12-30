@@ -93,6 +93,16 @@ describe("workspaces and multi-tenant isolation", () => {
     expect(memberTxns).toHaveLength(1);
     expect(memberTxns[0].note).toBe("Groceries");
 
+    // Expense split shows owner paid 25000 (+12500 net) and member paid 0 (-12500 net)
+    const split = await moneyQueries.workspaceExpenseSplit(wsId, "2026-12");
+    expect(split.find((s) => s.userId === ids.owner)?.net).toBe(12500);
+    expect(split.find((s) => s.userId === ids.member)?.net).toBe(-12500);
+
+    // Owner can issue a password reset link for member
+    state.userId = ids.owner;
+    const reset = await ws.createPasswordReset(ids.member);
+    expect("token" in reset && reset.token).toBeTruthy();
+
     // Outsider cannot toggle the shared habit (activeWorkspaceId is null)
     state.userId = ids.outsider;
     await expect(habits.setHabitValue(sharedHabits[0].id, "2026-12-30", 0)).rejects.toThrow(/not found/i);

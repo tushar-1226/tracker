@@ -32,6 +32,7 @@ function revive(table: PgTable, row: ExportRow, userId: string) {
   }
   out.userId = userId; // always import into the signed-in account
   if ("workspaceId" in out) out.workspaceId = null;
+  if ("paidByUserId" in out && out.paidByUserId != null) out.paidByUserId = userId;
   return out;
 }
 

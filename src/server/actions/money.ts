@@ -63,7 +63,8 @@ export async function saveTransaction(_s: FormState, formData: FormData): Promis
   const { user, userId, workspaceId } = await moneyCtx();
   const parsed = transactionSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fail(parsed.error);
-  const { repeat, ...t } = parsed.data;
+  const { repeat, paidByUserId: rawPaidBy, ...t } = parsed.data;
+  const paidByUserId = t.type === "expense" ? (rawPaidBy ?? userId) : null;
 
   await assertOwnsAccounts(userId, workspaceId, [t.accountId, t.toAccountId]);
   await assertOwnsCategory(userId, workspaceId, t.categoryId);
@@ -72,7 +73,7 @@ export async function saveTransaction(_s: FormState, formData: FormData): Promis
   if (typeof id === "string" && id) {
     const res = await db
       .update(transactions)
-      .set(t)
+      .set({ ...t, paidByUserId })
       .where(and(eq(transactions.id, id), workspaceId ? eq(transactions.workspaceId, workspaceId) : eq(transactions.userId, userId)))
       .returning({ id: transactions.id });
     if (!res.length) return { message: "Transaction not found" };
@@ -82,14 +83,14 @@ export async function saveTransaction(_s: FormState, formData: FormData): Promis
         .insert(recurringRules)
         .values({ ...t, userId, workspaceId, every: repeat, startDate: t.date, nextDate: occurrence(t.date, repeat, 1) })
         .returning({ id: recurringRules.id });
-      await tx.insert(transactions).values({ ...t, userId, workspaceId, recurringId: rule.id });
+      await tx.insert(transactions).values({ ...t, userId, workspaceId, paidByUserId, recurringId: rule.id });
     });
   } else {
     const rawClientId = formData.get("clientId");
     const clientId = typeof rawClientId === "string" && /^[\w-]{8,64}$/.test(rawClientId) ? rawClientId : null;
     const inserted = await db
       .insert(transactions)
-      .values({ ...t, userId, workspaceId, clientId })
+      .values({ ...t, userId, workspaceId, paidByUserId, clientId })
       .onConflictDoNothing()
       .returning({ id: transactions.id });
     // A replayed offline entry that already landed inserts nothing, and must not alert twice.
@@ -277,4 +278,49 @@ export async function deleteGoal(id: string) {
       .where(and(eq(savingsGoals.id, id), workspaceId ? eq(savingsGoals.workspaceId, workspaceId) : eq(savingsGoals.userId, userId)));
   });
   refresh();
+}
+
+const csvBatchSchema = z
+  .array(
+    z.object({
+      date: z.string().refine(isDay),
+      note: z.string().max(140),
+      type: z.enum(["expense", "income"]),
+      amountMinor: z.number().int().positive().max(1e13),
+    }),
+  )
+  .min(1)
+  .max(500);
+
+/** Imports parsed CSV bank statement rows into an account, deduplicated by content hash. */
+export async function importCsvTransactions(input: {
+  accountId: string;
+  categoryId: string | null;
+  rows: z.input<typeof csvBatchSchema>;
+}) {
+  const { userId, workspaceId } = await moneyCtx();
+  const rows = csvBatchSchema.parse(input.rows);
+  await assertOwnsAccounts(userId, workspaceId, [input.accountId]);
+  await assertOwnsCategory(userId, workspaceId, input.categoryId);
+
+  const { createHash } = await import("node:crypto");
+  const values = rows.map((r, idx) => {
+    const hash = createHash("sha1").update(`${input.accountId}|${r.date}|${r.type}|${r.amountMinor}|${r.note}|${idx}`).digest("hex").slice(0, 24);
+    return {
+      userId,
+      workspaceId,
+      accountId: input.accountId,
+      categoryId: input.categoryId,
+      type: r.type,
+      amount: r.amountMinor,
+      date: r.date,
+      note: r.note || null,
+      paidByUserId: r.type === "expense" ? userId : null,
+      clientId: `csv_${hash}`,
+    };
+  });
+
+  const inserted = await db.insert(transactions).values(values).onConflictDoNothing().returning({ id: transactions.id });
+  refresh();
+  return { inserted: inserted.length };
 }

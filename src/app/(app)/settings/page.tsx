@@ -8,20 +8,25 @@ import { WorkspacesCard } from "@/components/settings/workspaces-card";
 import { db } from "@/db";
 import { habits, pushSubscriptions, reminders } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/dal";
-import { getPendingAppInvites, getUserWorkspaces, getWorkspaceDetails, resolveActiveWorkspaceId } from "@/server/workspaces";
+import { getPendingAppInvites, getUserWorkspaces, getWorkspaceDetails, listAppUsers, resolveActiveWorkspaceId } from "@/server/workspaces";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await getCurrentUser();
   const activeWorkspaceId = await resolveActiveWorkspaceId(user.id, user.activeWorkspaceId);
-  const [rows, habitRows, [{ devices }], workspaces, appInvites, activeDetails] = await Promise.all([
+  const [rows, habitRows, [{ devices }], workspaces, appInvites, activeDetails, appUsers] = await Promise.all([
     db.select().from(reminders).where(eq(reminders.userId, user.id)).orderBy(asc(reminders.time)),
-    db.select({ id: habits.id, name: habits.name }).from(habits).where(and(eq(habits.userId, user.id), isNull(habits.archivedAt))).orderBy(asc(habits.position)),
+    db
+      .select({ id: habits.id, name: habits.name })
+      .from(habits)
+      .where(and(activeWorkspaceId ? eq(habits.workspaceId, activeWorkspaceId) : eq(habits.userId, user.id), isNull(habits.archivedAt)))
+      .orderBy(asc(habits.position)),
     db.select({ devices: count() }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, user.id)),
     getUserWorkspaces(user.id),
     user.role === "owner" ? getPendingAppInvites(user.id) : Promise.resolve([]),
     activeWorkspaceId ? getWorkspaceDetails(user.id, activeWorkspaceId) : Promise.resolve(null),
+    user.role === "owner" ? listAppUsers() : Promise.resolve([]),
   ]);
 
   return (
@@ -49,6 +54,7 @@ export default async function SettingsPage() {
           activeWorkspaceId={activeWorkspaceId}
           activeDetails={activeDetails}
           appInvites={appInvites}
+          appUsers={appUsers}
         />
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-2">

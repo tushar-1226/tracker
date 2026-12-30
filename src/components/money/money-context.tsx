@@ -10,6 +10,7 @@ import { TransactionForm } from "./transaction-form";
 
 export type AccountLite = { id: string; name: string; type: AccountType; balance: number; openingBalance: number; archived: boolean };
 export type CategoryLite = { id: string; name: string; kind: "income" | "expense"; icon: string };
+export type MemberLite = { id: string; name: string };
 export type TxnDraft = {
   id?: string;
   type?: TxnType;
@@ -20,11 +21,14 @@ export type TxnDraft = {
   date?: Day;
   note?: string | null;
   recurringId?: string | null;
+  paidByUserId?: string | null;
 };
 
 type Ctx = {
   accounts: AccountLite[];
   categories: CategoryLite[];
+  members: MemberLite[];
+  currentUserId: string;
   currency: string;
   today: Day;
   money: (minor: number, opts?: Parameters<typeof formatMoney>[2]) => string;
@@ -45,6 +49,8 @@ export function useMoney() {
 export function MoneyProvider({
   accounts,
   categories,
+  members = [],
+  currentUserId = "",
   currency,
   today,
   initialTransaction,
@@ -52,6 +58,8 @@ export function MoneyProvider({
 }: {
   accounts: AccountLite[];
   categories: CategoryLite[];
+  members?: MemberLite[];
+  currentUserId?: string;
   currency: string;
   today: Day;
   initialTransaction?: TxnDraft;
@@ -80,6 +88,8 @@ export function MoneyProvider({
     return {
       accounts,
       categories,
+      members,
+      currentUserId,
       currency,
       today,
       money: (minor, opts) => formatMoney(minor, currency, opts),
@@ -88,7 +98,7 @@ export function MoneyProvider({
       openTransaction,
       openAccount,
     };
-  }, [accounts, categories, currency, today, openTransaction, openAccount]);
+  }, [accounts, categories, members, currentUserId, currency, today, openTransaction, openAccount]);
 
   return (
     <MoneyContext.Provider value={value}>

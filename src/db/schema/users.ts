@@ -2,6 +2,39 @@ import { integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export type StoredPlace = { name: string; lat: number; lon: number; tz: string };
 
+export const WIDGET_KINDS = [
+  "level",
+  "life_score",
+  "habits",
+  "streak",
+  "money",
+  "budget",
+  "gym",
+  "learning",
+  "books",
+  "journal",
+  "notes",
+  "goals",
+  "progress",
+  "horoscope",
+  "week_compare",
+] as const;
+export type WidgetKind = (typeof WIDGET_KINDS)[number];
+
+export type DashboardWidgetConfig = {
+  id: string;
+  kind: WidgetKind;
+  title?: string;
+  span: 2 | 3 | 4 | 6;
+  minimized?: boolean;
+  /** Freeform canvas position & size in pixels (desktop canvas). */
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  z?: number;
+};
+
 export type UserSettings = {
   currency?: string;
   weekStartsOn?: 0 | 1;
@@ -21,6 +54,8 @@ export type UserSettings = {
   horoscopeLang?: "en" | "hinglish" | "hi";
   /** IANA zone, saved from the browser so reminders fire at local times. */
   timeZone?: string;
+  /** Customizable dashboard canvas widgets. */
+  dashboardWidgets?: DashboardWidgetConfig[];
 };
 
 export const USER_ROLES = ["owner", "member"] as const;

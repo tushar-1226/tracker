@@ -35,7 +35,7 @@ export function ChartCard({
           type="button"
           onClick={() => setView(view === "chart" ? "table" : "chart")}
           aria-label={view === "chart" ? "Show as table" : "Show as chart"}
-          className="-mt-1 -mr-2 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-foreground"
+          className="-mt-1 -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-border bg-subtle text-foreground shadow-[2px_2px_0_0_var(--shadow-color)] transition-transform hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none"
         >
           {view === "chart" ? <Table2 className="size-4" /> : <ChartIcon className="size-4" />}
         </button>
@@ -57,7 +57,7 @@ export function ChartCard({
             </thead>
             <tbody>
               {table.rows.map((r, i) => (
-                <tr key={i} className="border-t">
+                <tr key={i} className="border-t border-border/25">
                   {r.map((cell, j) => (
                     <td key={j} className={cn("py-2", j > 0 && "text-right tabular-nums")}>
                       {cell}
