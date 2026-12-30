@@ -20,7 +20,19 @@ function connect() {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (!url) throw new Error("DATABASE_URL is not set — see .env.example (a postgres:// URL, e.g. from Neon).");
   // Serverless functions each hold their own pool, so keep it small.
-  const pool = new Pool({ connectionString: verifyFull(url), max: process.env.VERCEL ? 3 : 10, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 15_000 });
+  // Cross-region Neon cold starts can take ~10s+, so allow 30s to connect and enable TCP keepalive.
+  const pool = new Pool({
+    connectionString: verifyFull(url),
+    max: process.env.VERCEL ? 3 : 10,
+    idleTimeoutMillis: process.env.VERCEL ? 10_000 : 30_000,
+    connectionTimeoutMillis: 30_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
+  });
+  // Idle sockets closed by Neon/PgBouncer emit 'error' on the pool; handle so Node doesn't crash.
+  pool.on("error", (err) => {
+    console.error("db pool error:", err.message);
+  });
   return drizzle(pool, { schema });
 }
 

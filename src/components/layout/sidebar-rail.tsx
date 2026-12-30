@@ -1,6 +1,6 @@
 "use client";
 
-import { GripVertical, LogOut, Menu, Minus, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { GripVertical, LogOut, Menu, Minus, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -201,7 +201,7 @@ export function SidebarRail({
           onPointerUp={onDragEnd}
           title="Drag sidebar anywhere on canvas"
           className={cn(
-            "flex cursor-grab items-center gap-1.5 px-1 pt-0.5 active:cursor-grabbing",
+            "flex touch-none cursor-grab items-center gap-1.5 px-1 pt-0.5 active:cursor-grabbing",
             collapsed ? "flex-col" : "justify-between",
           )}
         >
@@ -285,11 +285,11 @@ export function SidebarRail({
                   const active = isActive(pathname, item.href);
                   const widgetKind = ROUTE_TO_WIDGET[item.href];
                   return (
-                    <li key={item.href}>
+                    <li key={item.href} className="flex items-center gap-1">
                       <Link
                         href={item.href}
                         data-section={sectionOf(item.href)}
-                        title={collapsed ? `${item.label} (drag to canvas)` : widgetKind ? "Drag onto canvas to add widget" : item.label}
+                        title={collapsed ? `${item.label} (drag to canvas)` : widgetKind ? "Drag onto canvas or tap + to pin" : item.label}
                         aria-current={active ? "page" : undefined}
                         draggable={!!widgetKind}
                         onDragStart={(e) => {
@@ -299,7 +299,7 @@ export function SidebarRail({
                           e.dataTransfer.effectAllowed = "copy";
                         }}
                         className={cn(
-                          "group relative flex items-center gap-2 rounded-xl px-2 py-1 text-[12.5px] font-bold transition-colors",
+                          "group relative flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-1.5 text-[12.5px] font-bold transition-colors",
                           collapsed && "justify-center px-0",
                           active ? "text-on-tint" : "text-foreground/85 hover:text-foreground",
                         )}
@@ -314,7 +314,7 @@ export function SidebarRail({
                         )}
                         <span
                           className={cn(
-                            "relative flex size-6 shrink-0 items-center justify-center rounded-lg border-2 transition-transform duration-150 group-hover:-translate-y-0.5",
+                            "relative flex size-6 shrink-0 items-center justify-center rounded-lg border-2",
                             active ? "border-border bg-surface text-foreground" : "border-border/30 bg-subtle text-foreground",
                           )}
                         >
@@ -323,12 +323,23 @@ export function SidebarRail({
                         {!collapsed && (
                           <>
                             <span className="relative truncate">{item.label}</span>
-                            {widgetKind && (
-                              <GripVertical className="relative ml-auto size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-50" />
+                            {widgetKind && pathname !== "/" && (
+                              <GripVertical className="relative ml-auto size-3 shrink-0 opacity-45" />
                             )}
                           </>
                         )}
                       </Link>
+                      {!collapsed && widgetKind && pathname === "/" && (
+                        <button
+                          type="button"
+                          aria-label={`Pin ${item.label} to canvas`}
+                          title={`Pin ${item.label} to canvas`}
+                          onClick={() => window.dispatchEvent(new CustomEvent("track:pin-widget", { detail: { kind: widgetKind } }))}
+                          className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg border-2 border-border/40 bg-subtle text-foreground active:translate-y-0.5"
+                        >
+                          <Plus className="size-3.5" />
+                        </button>
+                      )}
                     </li>
                   );
                 })}

@@ -11,17 +11,49 @@ import { sendToUser } from "./push";
 import { getPeriodSummary, summaryLine } from "./summary";
 import { getHoroscope, horoscopeLine } from "./horoscope";
 
+const TRANSIENT_CONN_PATTERNS = [
+  /Connection terminated/i,
+  /ECONNRESET|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_AGAIN/i,
+  /timeout expired/i,
+];
+
+/** Returns true when an error (or its cause chain) looks like a transient socket/cold-start drop. */
+export function isTransientDbError(err: unknown): boolean {
+  let cur: unknown = err;
+  for (let i = 0; i < 5 && cur && typeof cur === "object"; i++) {
+    const rec = cur as { message?: unknown; code?: unknown; cause?: unknown };
+    const code = typeof rec.code === "string" ? rec.code : "";
+    if (code === "57P01" || code === "08006" || code === "08003" || code === "08001") return true;
+    const msg = typeof rec.message === "string" ? rec.message : "";
+    if (TRANSIENT_CONN_PATTERNS.some((re) => re.test(msg))) return true;
+    cur = rec.cause;
+  }
+  return false;
+}
+
+async function queryWithRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (!isTransientDbError(err)) throw err;
+    await new Promise((r) => setTimeout(r, 1000));
+    return fn();
+  }
+}
+
 /**
  * Sends every reminder that is due right now. Safe to call as often as you like:
  * each reminder fires at most once per local day, and is skipped when the thing
  * it nudges about is already done.
  */
 export async function runReminders(now = new Date()) {
-  const rows = await db
-    .select({ r: reminders, settings: users.settings })
-    .from(reminders)
-    .innerJoin(users, eq(users.id, reminders.userId))
-    .where(eq(reminders.enabled, true));
+  const rows = await queryWithRetry(() =>
+    db
+      .select({ r: reminders, settings: users.settings })
+      .from(reminders)
+      .innerJoin(users, eq(users.id, reminders.userId))
+      .where(eq(reminders.enabled, true)),
+  );
 
   let sent = 0;
   for (const { r, settings } of rows) {

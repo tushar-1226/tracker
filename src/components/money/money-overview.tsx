@@ -223,13 +223,30 @@ export function MoneyOverview({
               <div className="mt-3 space-y-2.5">
                 {split.map((m) => (
                   <div key={m.userId} className="flex items-center justify-between gap-2 rounded-xl border-2 border-border/25 bg-subtle/40 px-3 py-2 text-xs">
-                    <div>
-                      <p className="font-bold">{m.name}</p>
+                    <div className="min-w-0">
+                      <p className="truncate font-bold">{m.name}</p>
                       <p className="text-muted">Paid {money(m.paid)}</p>
                     </div>
-                    <span className="tabular font-black">
-                      {m.net >= 0 ? `+${money(m.net)}` : `−${money(Math.abs(m.net))}`}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="tabular font-black">
+                        {m.net >= 0 ? `+${money(m.net)}` : `−${money(Math.abs(m.net))}`}
+                      </span>
+                      {m.net < -99 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openTransaction({
+                              type: "transfer",
+                              amount: Math.abs(m.net),
+                              note: `Settle up · ${m.name}`,
+                            })
+                          }
+                          className="min-h-8 rounded-lg border-2 border-border bg-tint px-2.5 py-1 text-[11px] font-black text-on-tint active:translate-y-0.5"
+                        >
+                          Settle
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

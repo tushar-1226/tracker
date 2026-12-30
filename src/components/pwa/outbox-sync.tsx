@@ -4,7 +4,11 @@ import { CloudOff, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { dequeue, getOutbox, getServerOutbox, isOffline, subscribeOutbox } from "@/lib/offline/outbox";
+import { logReading } from "@/server/actions/books";
+import { logBodyMetric } from "@/server/actions/gym";
 import { setHabitValue } from "@/server/actions/habits";
+import { saveEntry } from "@/server/actions/journal";
+import { addTil } from "@/server/actions/learning";
 import { saveTransaction } from "@/server/actions/money";
 
 const subscribeOnline = (cb: () => void) => {
@@ -34,12 +38,22 @@ export function OutboxSync() {
         try {
           if (item.kind === "habit") {
             await setHabitValue(item.habitId, item.date, item.value);
-          } else {
+          } else if (item.kind === "transaction") {
             const fd = new FormData();
             for (const [k, v] of Object.entries(item.fields)) fd.set(k, v);
             fd.set("clientId", item.id);
             const res = await saveTransaction(undefined, fd);
             if (res?.errors) console.warn("Dropped an offline entry the server rejected", res.errors);
+          } else if (item.kind === "weight") {
+            const fd = new FormData();
+            for (const [k, v] of Object.entries(item.fields)) fd.set(k, v);
+            await logBodyMetric(undefined, fd);
+          } else if (item.kind === "til") {
+            await addTil(item.text, item.skillId);
+          } else if (item.kind === "reading") {
+            await logReading(item.bookId, item.mode, item.value, item.date);
+          } else if (item.kind === "journal") {
+            await saveEntry(item.date, item.entry);
           }
           dequeue(item.id);
           synced++;

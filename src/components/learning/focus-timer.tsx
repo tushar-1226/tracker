@@ -11,6 +11,7 @@ import { Chips } from "@/components/ui/chips";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { formatDuration } from "@/lib/fitness";
+import { haptic, useWakeLock } from "@/lib/mobile";
 import { logFocusSession } from "@/server/actions/learning";
 
 type Focus = { skillId: string; minutes: number; startedAt: number; endsAt: number };
@@ -74,6 +75,7 @@ export function FocusTimer({ skills }: { skills: { id: string; name: string }[] 
   const done = !!focus && now > 0 && remaining === 0;
   const elapsedMin = focus ? Math.floor(((stopped ?? Math.min(now, focus.endsAt)) - focus.startedAt) / 60_000) : 0;
   const skillName = skills.find((s) => s.id === focus?.skillId)?.name;
+  useWakeLock(!!focus && !done && stopped === null);
 
   useEffect(() => {
     if (!focus || !now) return;
@@ -84,7 +86,7 @@ export function FocusTimer({ skills }: { skills: { id: string; name: string }[] 
   }, [focus, now, done, remaining, skillName]);
 
   useEffect(() => {
-    if (done && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([200, 100, 200]);
+    if (done) haptic([200, 100, 200]);
   }, [done]);
 
   const save = (minutes: number) =>

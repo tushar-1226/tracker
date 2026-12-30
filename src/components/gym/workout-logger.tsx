@@ -8,6 +8,7 @@ import {
   Check,
   LoaderCircle,
   Plus,
+  Timer,
   Trash2,
   Trophy,
   X,
@@ -32,6 +33,7 @@ import {
   setScore,
   setVolume,
 } from "@/lib/fitness";
+import { haptic } from "@/lib/mobile";
 import { cn } from "@/lib/utils";
 import { type WorkoutPayload, deleteWorkout, finishWorkout, saveAsTemplate, saveWorkout } from "@/server/actions/gym";
 import { type ExerciseLite, ExercisePicker } from "./exercise-picker";
@@ -163,6 +165,7 @@ export function WorkoutLogger({
   const toggleDone = (item: Item, set: SetDraft) => {
     const kind = kindOf(item.exerciseId);
     const nowDone = !set.done;
+    haptic(nowDone ? 16 : 8);
     // Ticking an empty set copies the previous session's numbers.
     let patch: Partial<SetDraft> = { done: nowDone };
     if (nowDone && !isComplete(kind, { ...toSet(kind, set), done: true })) {
@@ -280,7 +283,7 @@ export function WorkoutLogger({
         </div>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-4 pb-32 md:pb-8">
         <AnimatePresence initial={false}>
           {items.map((item, index) => {
             const ex = library.find((e) => e.id === item.exerciseId);
@@ -385,6 +388,20 @@ export function WorkoutLogger({
       </div>
 
       <RestTimer rest={rest} onChange={setRest} />
+
+      {!finished && !rest && (
+        <div className="fixed inset-x-3 bottom-[calc(5.2rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-2 rounded-2xl border-2 border-border bg-surface p-2 shadow-[4px_4px_0_0_var(--shadow-color)] md:hidden">
+          <Button type="button" size="sm" variant="outline" className="flex-1" onClick={() => setPickerOpen(true)}>
+            <Plus className="size-4" /> Exercise
+          </Button>
+          <Button type="button" size="sm" variant="soft" onClick={() => { haptic(10); setRest(restFromNow(REST_SECONDS)); }}>
+            <Timer className="size-4" /> 90s
+          </Button>
+          <Button type="button" size="sm" onClick={finish} disabled={finishing}>
+            {finishing ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />} Finish
+          </Button>
+        </div>
+      )}
 
       <Dialog open={summary !== null} onOpenChange={(o) => !o && router.push("/gym")}>
         {summary && (

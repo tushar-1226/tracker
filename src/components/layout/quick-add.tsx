@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import type { Day } from "@/lib/dates";
+import { enqueue, isOffline } from "@/lib/offline/outbox";
 import { cn } from "@/lib/utils";
 import { logBodyMetric, startWorkout } from "@/server/actions/gym";
 import { addTil } from "@/server/actions/learning";
@@ -40,18 +41,34 @@ export function QuickAdd({
     if (!weight.trim()) return;
     setFeedback(null);
     startTransition(async () => {
+      const fields = { date: today, weight: weight.trim() };
+      const queueWeight = () => {
+        enqueue({ kind: "weight", fields });
+        setWeight("");
+        setFeedback("Queued offline · will sync.");
+        setTimeout(() => {
+          setOpen(false);
+          setFeedback(null);
+        }, 700);
+      };
+      if (!navigator.onLine) return queueWeight();
       const fd = new FormData();
-      fd.set("date", today);
-      fd.set("weight", weight.trim());
-      const res = await logBodyMetric(undefined, fd);
-      if ("message" in res && res.message) return setFeedback(res.message);
-      setWeight("");
-      setFeedback("Weight logged.");
-      router.refresh();
-      setTimeout(() => {
-        setOpen(false);
-        setFeedback(null);
-      }, 600);
+      fd.set("date", fields.date);
+      fd.set("weight", fields.weight);
+      try {
+        const res = await logBodyMetric(undefined, fd);
+        if ("message" in res && res.message) return setFeedback(res.message);
+        setWeight("");
+        setFeedback("Weight logged.");
+        router.refresh();
+        setTimeout(() => {
+          setOpen(false);
+          setFeedback(null);
+        }, 600);
+      } catch (e) {
+        if (isOffline(e)) return queueWeight();
+        setFeedback("Could not log weight.");
+      }
     });
   };
 
@@ -60,14 +77,30 @@ export function QuickAdd({
     if (!til.trim()) return;
     setFeedback(null);
     startTransition(async () => {
-      await addTil(til.trim(), null);
-      setTil("");
-      setFeedback("TIL saved.");
-      router.refresh();
-      setTimeout(() => {
-        setOpen(false);
-        setFeedback(null);
-      }, 600);
+      const text = til.trim();
+      const queueTil = () => {
+        enqueue({ kind: "til", text, skillId: null });
+        setTil("");
+        setFeedback("Queued offline · will sync.");
+        setTimeout(() => {
+          setOpen(false);
+          setFeedback(null);
+        }, 700);
+      };
+      if (!navigator.onLine) return queueTil();
+      try {
+        await addTil(text, null);
+        setTil("");
+        setFeedback("TIL saved.");
+        router.refresh();
+        setTimeout(() => {
+          setOpen(false);
+          setFeedback(null);
+        }, 600);
+      } catch (e) {
+        if (isOffline(e)) return queueTil();
+        setFeedback("Could not save TIL.");
+      }
     });
   };
 

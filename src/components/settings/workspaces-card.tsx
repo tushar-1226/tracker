@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, KeyRound, LogOut, Plus, Shield, Ticket, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
+import { Check, Copy, KeyRound, LogOut, Plus, Share2, Shield, Ticket, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -70,6 +70,20 @@ export function WorkspacesCard({
 
   const copyLink = async (token: string, key = "last") => {
     const url = `${window.location.origin}/login?invite=${encodeURIComponent(token)}`;
+    await navigator.clipboard.writeText(url);
+    setCopiedId(key);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const shareUrl = async (url: string, key = "last") => {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "Join my track. workspace", url });
+        return;
+      } catch (e) {
+        if (e instanceof Error && e.name === "AbortError") return;
+      }
+    }
     await navigator.clipboard.writeText(url);
     setCopiedId(key);
     setTimeout(() => setCopiedId(null), 2000);
@@ -311,16 +325,17 @@ export function WorkspacesCard({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => copyLink(inv.token, inv.id)}
-                      className="rounded-full bg-subtle px-2.5 py-1 font-medium"
+                      onClick={() => shareUrl(`${window.location.origin}/login?invite=${encodeURIComponent(inv.token)}`, inv.id)}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-full bg-subtle px-3 py-1 font-medium"
                     >
-                      {copiedId === inv.id ? "Copied" : "Copy link"}
+                      <Share2 className="size-3.5" />
+                      {copiedId === inv.id ? "Copied" : "Share"}
                     </button>
                     <button
                       type="button"
                       aria-label="Revoke invite"
                       onClick={() => startTransition(async () => { await revokeInvite(inv.id); router.refresh(); })}
-                      className="inline-flex size-7 items-center justify-center rounded-full text-muted hover:text-foreground"
+                      className="inline-flex size-9 items-center justify-center rounded-full text-muted hover:text-foreground"
                     >
                       <Trash2 className="size-3.5" />
                     </button>
@@ -382,18 +397,28 @@ export function WorkspacesCard({
           {lastLink && (
             <div className="flex items-center justify-between gap-2 rounded-2xl bg-subtle px-3.5 py-2.5 text-xs">
               <span className="truncate font-mono">{lastLink}</span>
-              <button
-                type="button"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(lastLink);
-                  setCopiedId("last");
-                  setTimeout(() => setCopiedId(null), 2000);
-                }}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-2.5 py-1 font-medium shadow-soft"
-              >
-                {copiedId === "last" ? <Check className="size-3.5 text-tint" /> : <Copy className="size-3.5" />}
-                {copiedId === "last" ? "Copied" : "Copy"}
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => shareUrl(lastLink, "last")}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface px-3 py-1 font-medium shadow-soft"
+                >
+                  <Share2 className="size-3.5 text-tint" />
+                  Share
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(lastLink);
+                    setCopiedId("last");
+                    setTimeout(() => setCopiedId(null), 2000);
+                  }}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface px-3 py-1 font-medium shadow-soft"
+                >
+                  {copiedId === "last" ? <Check className="size-3.5 text-tint" /> : <Copy className="size-3.5" />}
+                  {copiedId === "last" ? "Copied" : "Copy"}
+                </button>
+              </div>
             </div>
           )}
 
@@ -407,15 +432,23 @@ export function WorkspacesCard({
                     <button
                       type="button"
                       onClick={() => copyLink(inv.token, inv.id)}
-                      className="rounded-full bg-surface px-2.5 py-1 font-medium"
+                      className="min-h-9 rounded-full bg-surface px-3 py-1 font-medium"
                     >
                       {copiedId === inv.id ? "Copied" : "Copy link"}
                     </button>
                     <button
                       type="button"
+                      onClick={() => shareUrl(`${window.location.origin}/login?invite=${encodeURIComponent(inv.token)}`, inv.id)}
+                      aria-label="Share invite"
+                      className="inline-flex size-9 items-center justify-center rounded-full bg-surface text-foreground"
+                    >
+                      <Share2 className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       aria-label="Revoke invite"
                       onClick={() => startTransition(async () => { await revokeInvite(inv.id); router.refresh(); })}
-                      className="inline-flex size-7 items-center justify-center rounded-full text-muted hover:text-foreground"
+                      className="inline-flex size-9 items-center justify-center rounded-full text-muted hover:text-foreground"
                     >
                       <Trash2 className="size-3.5" />
                     </button>

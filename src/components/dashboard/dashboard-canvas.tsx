@@ -13,6 +13,7 @@ import {
   GripVertical,
   LayoutGrid,
   ListChecks,
+  Lock,
   Maximize2,
   Minus,
   MoonStar,
@@ -25,13 +26,16 @@ import {
   Sparkles,
   StickyNote,
   Trophy,
+  Unlock,
   Wallet,
   X,
+  ZoomIn,
+  ZoomOut,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Ring } from "@/components/charts/ring";
 import { HabitControl } from "@/components/habits/habit-control";
 import { HabitIcon } from "@/components/habits/icons";
@@ -54,6 +58,7 @@ import type { Day } from "@/lib/dates";
 import { computeStats, dayCompletion, isDone } from "@/lib/habits/stats";
 import { type HabitView, logMap, targetLabel, unitLabel } from "@/lib/habits/view";
 import { formatMoney } from "@/lib/money/math";
+import { enqueue, isOffline } from "@/lib/offline/outbox";
 import type { LifeParts } from "@/lib/progress/life-score";
 import { cn } from "@/lib/utils";
 import { logReading } from "@/server/actions/books";
@@ -149,6 +154,30 @@ function hydrateWidgets(raw: DashboardWidgetConfig[]): DashboardWidgetConfig[] {
   });
 }
 
+const LOCK_KEY = "track:canvas-locked";
+const LOCK_EVENT = "track:canvas-locked-change";
+const readLocked = () => {
+  try {
+    return localStorage.getItem(LOCK_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+const subscribeLocked = (cb: () => void) => {
+  window.addEventListener(LOCK_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(LOCK_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+};
+const setCanvasLocked = (locked: boolean) => {
+  try {
+    localStorage.setItem(LOCK_KEY, locked ? "1" : "0");
+  } catch {}
+  window.dispatchEvent(new Event(LOCK_EVENT));
+};
+
 export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
   const [widgets, setWidgets] = useState<DashboardWidgetConfig[]>(() =>
     hydrateWidgets(data.initialWidgets?.length ? data.initialWidgets : DEFAULT_DASHBOARD_WIDGETS),
@@ -158,6 +187,8 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
   const [expandedWidget, setExpandedWidget] = useState<DashboardWidgetConfig | null>(null);
   const [editingWidget, setEditingWidget] = useState<DashboardWidgetConfig | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [zoom, setZoom] = useState<0.75 | 1 | 1.25>(1);
+  const locked = useSyncExternalStore(subscribeLocked, readLocked, () => false);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -196,7 +227,7 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
     return { w: maxRight, h: maxBottom };
   }, [widgets]);
 
-  const persist = (next: DashboardWidgetConfig[]) => {
+  const persist = useCallback((next: DashboardWidgetConfig[]) => {
     setWidgets(next);
     setSaveState("saving");
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -209,25 +240,53 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
         setSaveState("idle");
       }
     }, 350);
-  };
+  }, []);
 
-  const addWidget = (kind: WidgetKind, at?: { x: number; y: number }) => {
-    const meta = WIDGET_CATALOG[kind];
-    const size = defaultSizeForSpan(meta.defaultSpan);
-    const x = at ? Math.max(16, snap(at.x)) : 288 + ((widgets.length * 32) % 240);
-    const y = at ? Math.max(64, snap(at.y)) : 96 + ((widgets.length * 32) % 240);
-    const item: DashboardWidgetConfig = {
-      id: `w-${kind}-${crypto.randomUUID().slice(0, 8)}`,
-      kind,
-      span: meta.defaultSpan,
-      x,
-      y,
-      w: size.w,
-      h: size.h,
-      z: maxZ + 1,
+  const addWidget = useCallback(
+    (kind: WidgetKind, at?: { x: number; y: number }) => {
+      const meta = WIDGET_CATALOG[kind];
+      const size = defaultSizeForSpan(meta.defaultSpan);
+      setWidgets((prev) => {
+        const currentMaxZ = Math.max(1, ...prev.map((w) => w.z ?? 1));
+        const x = at ? Math.max(16, snap(at.x)) : 288 + ((prev.length * 32) % 240);
+        const y = at ? Math.max(64, snap(at.y)) : 96 + ((prev.length * 32) % 240);
+        const item: DashboardWidgetConfig = {
+          id: `w-${kind}-${crypto.randomUUID().slice(0, 8)}`,
+          kind,
+          span: meta.defaultSpan,
+          x,
+          y,
+          w: size.w,
+          h: size.h,
+          z: currentMaxZ + 1,
+        };
+        const next = [...prev, item];
+        setSaveState("saving");
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        saveTimer.current = setTimeout(async () => {
+          try {
+            await saveDashboardLayout(next);
+            setSaveState("saved");
+            setTimeout(() => setSaveState((s) => (s === "saved" ? "idle" : s)), 1500);
+          } catch {
+            setSaveState("idle");
+          }
+        }, 350);
+        return next;
+      });
+    },
+    [],
+  );
+
+  // Listen to 1-tap pin events from SidebarRail on touch devices
+  useEffect(() => {
+    const onPin = (e: Event) => {
+      const kind = (e as CustomEvent<{ kind?: WidgetKind }>).detail?.kind;
+      if (kind && kind in WIDGET_CATALOG) addWidget(kind);
     };
-    persist([...widgets, item]);
-  };
+    window.addEventListener("track:pin-widget", onPin);
+    return () => window.removeEventListener("track:pin-widget", onPin);
+  }, [addWidget]);
 
   const updateWidget = (id: string, patch: Partial<DashboardWidgetConfig>) => {
     persist(widgets.map((w) => (w.id === id ? { ...w, ...patch } : w)));
@@ -279,7 +338,7 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
   };
 
   const startMove = (e: React.PointerEvent, w: DashboardWidgetConfig) => {
-    if ((e.target as HTMLElement).closest("button, a, input")) return;
+    if (locked || (e.target as HTMLElement).closest("button, a, input")) return;
     if (window.innerWidth < 768) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -297,7 +356,7 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
   };
 
   const startResize = (e: React.PointerEvent, w: DashboardWidgetConfig) => {
-    if (window.innerWidth < 768) return;
+    if (locked || window.innerWidth < 768) return;
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -317,8 +376,8 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
   const onPointerMove = (e: React.PointerEvent) => {
     const op = dragOp.current;
     if (!op) return;
-    const dx = e.clientX - op.startX;
-    const dy = e.clientY - op.startY;
+    const dx = (e.clientX - op.startX) / zoom;
+    const dy = (e.clientY - op.startY) / zoom;
     setWidgets((prev) =>
       prev.map((w) => {
         if (w.id !== op.id) return w;
@@ -357,8 +416,8 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
     const size = defaultSizeForSpan(WIDGET_CATALOG[kind].defaultSpan);
     if (rect) {
       addWidget(kind, {
-        x: e.clientX - rect.left - size.w / 2,
-        y: e.clientY - rect.top - 24,
+        x: (e.clientX - rect.left) / zoom - size.w / 2,
+        y: (e.clientY - rect.top) / zoom - 24,
       });
     } else {
       addWidget(kind);
@@ -413,21 +472,60 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropActive(false);
       }}
       onDrop={handleSidebarDrop}
-      style={{ "--cw": `${canvasBounds.w}px`, "--ch": `${canvasBounds.h}px` } as React.CSSProperties}
-      className="relative min-h-dvh w-full px-3 pt-3 md:min-h-[var(--ch)] md:min-w-[var(--cw)] md:px-0 md:pt-0"
+      style={{ "--cw": `${Math.round(canvasBounds.w * zoom)}px`, "--ch": `${Math.round(canvasBounds.h * zoom)}px` } as React.CSSProperties}
+      className="relative min-h-dvh w-full px-3 pt-3 pb-28 md:min-h-[var(--ch)] md:min-w-[var(--cw)] md:px-0 md:pt-0 md:pb-12"
     >
       {/* Floating Canvas Action Bar directly on the dot-grid */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-border bg-surface px-3.5 py-2 shadow-[3px_3px_0_0_var(--shadow-color)] md:fixed md:top-3 md:right-4 md:z-20 md:mb-0">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-border bg-surface px-3 py-2 shadow-[3px_3px_0_0_var(--shadow-color)] md:fixed md:top-3 md:right-4 md:z-20 md:mb-0">
         <div className="flex items-center gap-2 text-xs font-bold text-muted">
-          <span className="hidden lg:inline">Drag sidebar icons onto canvas · drag cards to move</span>
-          <span className="lg:hidden">Canvas</span>
+          <span className="hidden lg:inline">{locked ? "Canvas locked" : "Drag cards or tap + to pin"}</span>
+          <span className="lg:hidden">{locked ? "Locked" : "Canvas"}</span>
           {saveState === "saving" && <span className="rounded-md bg-subtle px-2 py-0.5 text-foreground">Saving…</span>}
           {saveState === "saved" && <span className="rounded-md bg-tint px-2 py-0.5 text-on-tint">Saved</span>}
         </div>
         <div className="flex items-center gap-1.5">
           <Button type="button" size="sm" variant="soft" onClick={() => setCatalogOpen(true)}>
-            <Plus className="size-3.5" /> Add widget
+            <Plus className="size-3.5" /> Add
           </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={locked ? "primary" : "outline"}
+            className="hidden md:inline-flex"
+            aria-pressed={locked}
+            onClick={() => setCanvasLocked(!locked)}
+            title={locked ? "Unlock canvas dragging" : "Lock canvas positions"}
+          >
+            {locked ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
+          </Button>
+          <div className="hidden items-center rounded-lg border-2 border-border bg-subtle p-0.5 md:flex">
+            <button
+              type="button"
+              aria-label="Zoom out"
+              disabled={zoom === 0.75}
+              onClick={() => setZoom(zoom === 1.25 ? 1 : 0.75)}
+              className="inline-flex size-7 items-center justify-center rounded-md text-foreground disabled:opacity-35"
+            >
+              <ZoomOut className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              className="px-1.5 font-mono text-[11px] font-bold"
+              title="Reset zoom to 100%"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              disabled={zoom === 1.25}
+              onClick={() => setZoom(zoom === 0.75 ? 1 : 1.25)}
+              className="inline-flex size-7 items-center justify-center rounded-md text-foreground disabled:opacity-35"
+            >
+              <ZoomIn className="size-3.5" />
+            </button>
+          </div>
           <Button type="button" size="sm" variant="outline" className="hidden md:inline-flex" onClick={tidyLayout} title="Auto-arrange widgets">
             <LayoutGrid className="size-3.5" /> Tidy
           </Button>
@@ -462,7 +560,10 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3.5 md:block">
+        <div
+          style={{ "--cz": zoom } as React.CSSProperties}
+          className="grid grid-cols-2 gap-3.5 md:block md:origin-top-left md:[transform:scale(var(--cz))]"
+        >
           {widgets.map((w) => {
             const meta = WIDGET_CATALOG[w.kind];
             const Icon = WIDGET_ICON[w.kind];
@@ -488,15 +589,18 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
                   "md:absolute md:left-[var(--wx)] md:top-[var(--wy)] md:z-[var(--wz)] md:w-[var(--ww)] md:min-h-0 md:h-[var(--wh)]",
                 )}
               >
-                {/* Draggable Window Titlebar */}
+                {/* Draggable Window Titlebar (touch-none on md+ when unlocked for tablet finger drag) */}
                 <div
                   onPointerDown={(e) => startMove(e, w)}
                   onPointerMove={onPointerMove}
                   onPointerUp={onPointerUp}
-                  className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-border bg-tint-soft px-3 py-2 md:cursor-grab md:active:cursor-grabbing"
+                  className={cn(
+                    "flex shrink-0 items-center justify-between gap-2 border-b-2 border-border bg-tint-soft px-2.5 py-2",
+                    !locked && "md:touch-none md:cursor-grab md:active:cursor-grabbing",
+                  )}
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <GripVertical className="hidden size-3.5 shrink-0 text-muted md:block" />
+                    {!locked && <GripVertical className="hidden size-3.5 shrink-0 text-muted md:block" />}
                     <span className="flex size-6 shrink-0 items-center justify-center rounded-md border-2 border-border bg-tint text-on-tint">
                       <Icon className="size-3.5" strokeWidth={2.3} />
                     </span>
@@ -507,22 +611,22 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
                       </span>
                     )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-0.5">
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       aria-label={`Edit ${title}`}
                       title="Edit title or size"
                       onClick={() => setEditingWidget(w)}
-                      className="inline-flex size-6 items-center justify-center rounded-md border border-transparent text-foreground/75 hover:border-border hover:bg-surface hover:text-foreground"
+                      className="inline-flex size-8 items-center justify-center rounded-lg border border-border/35 bg-surface/80 text-foreground active:translate-y-0.5"
                     >
-                      <Pencil className="size-3" />
+                      <Pencil className="size-3.5" />
                     </button>
                     <button
                       type="button"
                       aria-label={w.minimized ? `Restore ${title}` : `Minimize ${title}`}
                       title={w.minimized ? "Restore" : "Minimize"}
                       onClick={() => updateWidget(w.id, { minimized: !w.minimized })}
-                      className="inline-flex size-6 items-center justify-center rounded-md border border-transparent text-foreground/75 hover:border-border hover:bg-surface hover:text-foreground"
+                      className="inline-flex size-8 items-center justify-center rounded-lg border border-border/35 bg-surface/80 text-foreground active:translate-y-0.5"
                     >
                       {w.minimized ? <ChevronDown className="size-3.5" /> : <Minus className="size-3.5" />}
                     </button>
@@ -531,16 +635,16 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
                       aria-label={`Expand ${title}`}
                       title="Expand into interactive box"
                       onClick={() => setExpandedWidget(w)}
-                      className="inline-flex size-6 items-center justify-center rounded-md border border-transparent text-foreground/75 hover:border-border hover:bg-surface hover:text-foreground"
+                      className="inline-flex size-8 items-center justify-center rounded-lg border border-border/35 bg-surface/80 text-foreground active:translate-y-0.5"
                     >
-                      <Maximize2 className="size-3" />
+                      <Maximize2 className="size-3.5" />
                     </button>
                     <button
                       type="button"
                       aria-label={`Remove ${title}`}
                       title="Remove widget"
                       onClick={() => removeWidget(w.id)}
-                      className="inline-flex size-6 items-center justify-center rounded-md border border-transparent text-foreground/75 hover:border-border hover:bg-foreground hover:text-background"
+                      className="inline-flex size-8 items-center justify-center rounded-lg border border-border/35 bg-surface/80 text-foreground active:bg-foreground active:text-background"
                     >
                       <X className="size-3.5" />
                     </button>
@@ -564,16 +668,16 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
                   </div>
                 )}
 
-                {/* Bottom-Right Resize Grip (Desktop) */}
-                {!w.minimized && (
+                {/* Bottom-Right Resize Grip (Tablet/Desktop when unlocked, 36px touch target) */}
+                {!w.minimized && !locked && (
                   <div
                     onPointerDown={(e) => startResize(e, w)}
                     onPointerMove={onPointerMove}
                     onPointerUp={onPointerUp}
                     title="Drag to resize"
-                    className="hidden md:block md:absolute md:right-0 md:bottom-0 md:size-4 md:cursor-nwse-resize"
+                    className="hidden md:block md:touch-none md:absolute md:right-0 md:bottom-0 md:size-9 md:cursor-nwse-resize"
                   >
-                    <span aria-hidden className="absolute right-1 bottom-1 size-2 border-r-2 border-b-2 border-border/60" />
+                    <span aria-hidden className="absolute right-1.5 bottom-1.5 size-3 border-r-2 border-b-2 border-border/75" />
                   </div>
                 )}
               </div>
@@ -1090,13 +1194,25 @@ function ExpandedWidgetModal({
                 e.preventDefault();
                 if (!weight.trim()) return;
                 startTransition(async () => {
+                  const fields = { date: data.today, weight: weight.trim() };
+                  const queue = () => {
+                    enqueue({ kind: "weight", fields });
+                    setWeight("");
+                    setStatusMsg("Queued offline · will sync!");
+                  };
+                  if (!navigator.onLine) return queue();
                   const fd = new FormData();
-                  fd.set("date", data.today);
-                  fd.set("weight", weight.trim());
-                  await logBodyMetric(undefined, fd);
-                  setWeight("");
-                  setStatusMsg("Weight saved!");
-                  router.refresh();
+                  fd.set("date", fields.date);
+                  fd.set("weight", fields.weight);
+                  try {
+                    await logBodyMetric(undefined, fd);
+                    setWeight("");
+                    setStatusMsg("Weight saved!");
+                    router.refresh();
+                  } catch (err) {
+                    if (isOffline(err)) return queue();
+                    setStatusMsg("Could not save weight.");
+                  }
                 });
               }}
             >
@@ -1119,10 +1235,22 @@ function ExpandedWidgetModal({
                 e.preventDefault();
                 if (!til.trim()) return;
                 startTransition(async () => {
-                  await addTil(til.trim(), null);
-                  setTil("");
-                  setStatusMsg("TIL saved!");
-                  router.refresh();
+                  const text = til.trim();
+                  const queue = () => {
+                    enqueue({ kind: "til", text, skillId: null });
+                    setTil("");
+                    setStatusMsg("Queued offline · will sync!");
+                  };
+                  if (!navigator.onLine) return queue();
+                  try {
+                    await addTil(text, null);
+                    setTil("");
+                    setStatusMsg("TIL saved!");
+                    router.refresh();
+                  } catch (err) {
+                    if (isOffline(err)) return queue();
+                    setStatusMsg("Could not save TIL.");
+                  }
                 });
               }}
             >
@@ -1143,10 +1271,21 @@ function ExpandedWidgetModal({
                   const n = Number(pages);
                   if (!Number.isFinite(n) || n <= 0) return;
                   startTransition(async () => {
-                    await logReading(data.readingNow!.id, "add", n, data.today);
-                    setPages("");
-                    setStatusMsg(`Logged +${n} pages!`);
-                    router.refresh();
+                    const queue = () => {
+                      enqueue({ kind: "reading", bookId: data.readingNow!.id, mode: "add", value: n, date: data.today });
+                      setPages("");
+                      setStatusMsg("Queued offline · will sync!");
+                    };
+                    if (!navigator.onLine) return queue();
+                    try {
+                      await logReading(data.readingNow!.id, "add", n, data.today);
+                      setPages("");
+                      setStatusMsg(`Logged +${n} pages!`);
+                      router.refresh();
+                    } catch (err) {
+                      if (isOffline(err)) return queue();
+                      setStatusMsg("Could not log pages.");
+                    }
                   });
                 }}
               >
@@ -1182,15 +1321,26 @@ function ExpandedWidgetModal({
               disabled={pending}
               onClick={() =>
                 startTransition(async () => {
-                  await saveEntry(data.today, {
+                  const entry = {
                     mood,
                     energy: data.todayJournal?.energy ?? null,
                     sleepHours: data.todayJournal?.sleepHours ?? null,
                     gratitude,
                     content: data.todayJournal?.content ?? null,
-                  });
-                  setStatusMsg("Journal updated!");
-                  router.refresh();
+                  };
+                  const queue = () => {
+                    enqueue({ kind: "journal", date: data.today, entry });
+                    setStatusMsg("Queued offline · will sync!");
+                  };
+                  if (!navigator.onLine) return queue();
+                  try {
+                    await saveEntry(data.today, entry);
+                    setStatusMsg("Journal updated!");
+                    router.refresh();
+                  } catch (err) {
+                    if (isOffline(err)) return queue();
+                    setStatusMsg("Could not save journal.");
+                  }
                 })
               }
             >

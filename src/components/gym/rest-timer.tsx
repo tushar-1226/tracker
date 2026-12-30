@@ -4,6 +4,7 @@ import { Minus, Plus, Volume2, VolumeX, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { formatDuration } from "@/lib/fitness";
+import { haptic, useWakeLock } from "@/lib/mobile";
 
 export type Rest = { endsAt: number; total: number } | null;
 
@@ -44,6 +45,7 @@ export function RestTimer({ rest, onChange }: { rest: Rest; onChange: (rest: Res
     }
   });
   const rangRef = useRef<number | null>(null);
+  useWakeLock(rest !== null);
 
   const toggleSound = () => {
     const next = !sound;
@@ -63,7 +65,7 @@ export function RestTimer({ rest, onChange }: { rest: Rest; onChange: (rest: Res
       setNow(t);
       if (t >= rest.endsAt && rangRef.current !== rest.endsAt) {
         rangRef.current = rest.endsAt;
-        if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([120, 80, 120]);
+        haptic([120, 80, 120]);
         if (sound) playChime();
         clearInterval(id);
         setTimeout(() => onChange(null), 1500);

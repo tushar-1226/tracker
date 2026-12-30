@@ -12,6 +12,7 @@ import { Reveal } from "@/components/motion/reveal";
 import { Card, CardLabel } from "@/components/ui/card";
 import { type Day, addDays, eachDay, toDate, formatDate } from "@/lib/dates";
 import { MOOD_LABEL } from "@/lib/growth";
+import { enqueue, isOffline } from "@/lib/offline/outbox";
 import { cn } from "@/lib/utils";
 import { saveEntry } from "@/server/actions/journal";
 
@@ -196,10 +197,21 @@ function EntryEditor({ date, entry }: { date: Day; entry?: Entry }) {
     const s = pending.current;
     pending.current = null;
     if (!s) return;
+    const entry = { ...s, gratitude: s.gratitude || null, content: s.content || null };
+    if (!navigator.onLine) {
+      enqueue({ kind: "journal", date, entry });
+      setStatus("saved");
+      return;
+    }
     try {
-      await saveEntry(date, { ...s, gratitude: s.gratitude || null, content: s.content || null });
+      await saveEntry(date, entry);
       setStatus((x) => (pending.current ? x : "saved"));
     } catch (e) {
+      if (isOffline(e)) {
+        enqueue({ kind: "journal", date, entry });
+        setStatus((x) => (pending.current ? x : "saved"));
+        return;
+      }
       console.error(e);
       setStatus("error");
     }

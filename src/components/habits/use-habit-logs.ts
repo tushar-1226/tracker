@@ -4,6 +4,7 @@ import { useMemo, useOptimistic, useSyncExternalStore, useTransition } from "rea
 import { enqueue, getOutbox, getServerOutbox, isOffline, subscribeOutbox } from "@/lib/offline/outbox";
 import type { Day } from "@/lib/dates";
 import type { HabitView } from "@/lib/habits/view";
+import { haptic } from "@/lib/mobile";
 import { setHabitValue } from "@/server/actions/habits";
 
 type Change = { habitId: string; date: Day; value: number };
@@ -30,6 +31,7 @@ export function useHabitLogs(habits: HabitView[]) {
   const [, startTransition] = useTransition();
 
   const setValue = (habitId: string, date: Day, value: number) => {
+    haptic(10);
     startTransition(async () => {
       apply({ habitId, date, value });
       if (!navigator.onLine) return void enqueue({ kind: "habit", habitId, date, value });

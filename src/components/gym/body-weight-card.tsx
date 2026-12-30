@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type Day, toDate, formatDate } from "@/lib/dates";
 import type { Units } from "@/lib/fitness";
+import { enqueue, isOffline } from "@/lib/offline/outbox";
 import { deleteBodyMetric, logBodyMetric } from "@/server/actions/gym";
 
 const short = (d: Day) => formatDate(toDate(d), { day: "numeric", month: "short", timeZone: "UTC" });
@@ -27,9 +28,21 @@ export function BodyWeightCard({
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState(0);
   const [state, action, pending] = useActionState(async (prev: unknown, fd: FormData) => {
-    const res = await logBodyMetric(prev, fd);
-    if ("ok" in res) setOpen(false);
-    return res;
+    const queue = () => {
+      const fields = Object.fromEntries([...fd.entries()].filter(([k, v]) => typeof v === "string" && !k.startsWith("$ACTION"))) as Record<string, string>;
+      enqueue({ kind: "weight", fields });
+      setOpen(false);
+      return { ok: true };
+    };
+    if (!navigator.onLine) return queue();
+    try {
+      const res = await logBodyMetric(prev, fd);
+      if ("ok" in res) setOpen(false);
+      return res;
+    } catch (e) {
+      if (isOffline(e)) return queue();
+      throw e;
+    }
   }, null);
 
   const latest = points.at(-1);
