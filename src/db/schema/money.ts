@@ -1,6 +1,7 @@
 import { bigint, boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { ACCOUNT_TYPES, CATEGORY_KINDS, REPEAT_EVERY, TXN_TYPES } from "./enums";
 import { users } from "./users";
+import { workspaces } from "./workspaces";
 
 // All amounts are integers in minor units (paise) to avoid float rounding. They are bigint: an integer column tops
 // out at 2,147,483,647 paise (about ₹2.15 crore), less than a home or a loan. Read as JS numbers, exact up to
@@ -17,6 +18,7 @@ const owner = () =>
   text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" });
+const workspace = () => text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" });
 const createdAt = () =>
   timestamp("created_at", { withTimezone: true })
     .notNull()
@@ -25,6 +27,7 @@ const createdAt = () =>
 export const accounts = pgTable("accounts", {
   id: id(),
   userId: owner(),
+  workspaceId: workspace(),
   name: text("name").notNull(),
   type: text("type", { enum: ACCOUNT_TYPES }).notNull().default("bank"),
   /** Signed: negative for money owed (cards, loans). */
@@ -37,6 +40,7 @@ export const accounts = pgTable("accounts", {
 export const categories = pgTable("categories", {
   id: id(),
   userId: owner(),
+  workspaceId: workspace(),
   name: text("name").notNull(),
   kind: text("kind", { enum: CATEGORY_KINDS }).notNull(),
   icon: text("icon").notNull().default("circle"),
@@ -47,6 +51,7 @@ export const categories = pgTable("categories", {
 export const recurringRules = pgTable("recurring_rules", {
   id: id(),
   userId: owner(),
+  workspaceId: workspace(),
   type: text("type", { enum: TXN_TYPES }).notNull(),
   amount: money("amount").notNull(),
   accountId: text("account_id")
@@ -69,6 +74,7 @@ export const transactions = pgTable(
   {
     id: id(),
     userId: owner(),
+    workspaceId: workspace(),
     type: text("type", { enum: TXN_TYPES }).notNull(),
     /** Always positive; `type` gives the direction. */
     amount: money("amount").notNull(),
@@ -98,6 +104,7 @@ export const budgets = pgTable(
   {
     id: id(),
     userId: owner(),
+    workspaceId: workspace(),
     categoryId: text("category_id")
       .notNull()
       .references(() => categories.id, { onDelete: "cascade" }),
@@ -109,6 +116,7 @@ export const budgets = pgTable(
 export const savingsGoals = pgTable("savings_goals", {
   id: id(),
   userId: owner(),
+  workspaceId: workspace(),
   name: text("name").notNull(),
   icon: text("icon").notNull().default("piggy-bank"),
   target: money("target").notNull(),

@@ -31,6 +31,7 @@ function revive(table: PgTable, row: ExportRow, userId: string) {
     out[key] = col.columnType === "PgTimestamp" && typeof v === "string" ? new Date(v) : v;
   }
   out.userId = userId; // always import into the signed-in account
+  if ("workspaceId" in out) out.workspaceId = null;
   return out;
 }
 

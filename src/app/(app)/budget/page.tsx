@@ -8,15 +8,15 @@ import { loadMoneyBase } from "@/server/queries/money-page";
 export const metadata: Metadata = { title: "Budget" };
 
 export default async function BudgetPage({ searchParams }: PageProps<"/budget">) {
-  const [{ user, today, providerProps }, params] = await Promise.all([loadMoneyBase(), searchParams]);
+  const [{ user, workspaceId, today, providerProps }, params] = await Promise.all([loadMoneyBase(), searchParams]);
   const month = isMonthKey(params.month) && params.month <= monthOf(today) ? params.month : monthOf(today);
 
   const [budgets, spend, daily, prevDaily, goals] = await Promise.all([
-    listBudgets(user.id),
-    categorySpend(user.id, month),
-    dailyExpenses(user.id, month),
-    dailyExpenses(user.id, addMonths(month, -1)),
-    listGoals(user.id),
+    listBudgets(user.id, workspaceId),
+    categorySpend(user.id, month, "expense", workspaceId),
+    dailyExpenses(user.id, month, workspaceId),
+    dailyExpenses(user.id, addMonths(month, -1), workspaceId),
+    listGoals(user.id, workspaceId),
   ]);
 
   return (

@@ -38,6 +38,7 @@ import { listSessions } from "@/server/queries/learning";
 import { listAccounts } from "@/server/queries/money";
 import type { SummaryHistory } from "@/server/summary";
 import { getTimeZone } from "@/server/today";
+import { resolveActiveWorkspaceId } from "@/server/workspaces";
 import { type XpGrant, adjustXp, grantXpMany, revokeXpMany } from "@/server/xp";
 
 const PAGES_PER_DAY = 20;
@@ -49,7 +50,10 @@ const dayInTz = (d: Date, tz: string) => new Intl.DateTimeFormat("en-CA", { time
 
 async function build() {
   const user = await getCurrentUser();
-  const tz = await getTimeZone();
+  const [tz, workspaceId] = await Promise.all([
+    getTimeZone(),
+    resolveActiveWorkspaceId(user.id, user.activeWorkspaceId),
+  ]);
   const today = todayIn(tz);
   const units = user.settings.units ?? "kg";
   const weekStartsOn = user.settings.weekStartsOn ?? 1;
@@ -57,9 +61,14 @@ async function build() {
   const WEEKLY_WORKOUT_TARGET = user.settings.workoutTarget ?? 3;
   const since = addDays(today, -60);
 
+  const budgetScope = workspaceId ? eq(budgets.workspaceId, workspaceId) : and(eq(budgets.userId, user.id), isNull(budgets.workspaceId));
+  const goalScope = workspaceId ? eq(goals.workspaceId, workspaceId) : and(eq(goals.userId, user.id), isNull(goals.workspaceId));
+  const savingsScope = workspaceId ? eq(savingsGoals.workspaceId, workspaceId) : and(eq(savingsGoals.userId, user.id), isNull(savingsGoals.workspaceId));
+  const txnScope = workspaceId ? eq(transactions.workspaceId, workspaceId) : and(eq(transactions.userId, user.id), isNull(transactions.workspaceId));
+
   const [habits, xpRows, workouts, history, library, sessions, skillRows, [{ tilCount }], bookData, entries, budgetRows, accounts, body, goalRows, milestones, savings, unlocked] =
     await Promise.all([
-      listHabits(user.id),
+      listHabits(user.id, workspaceId),
       db.select({ source: xpEvents.source, sourceKey: xpEvents.sourceKey, amount: xpEvents.amount, createdAt: xpEvents.createdAt }).from(xpEvents).where(eq(xpEvents.userId, user.id)),
       listWorkouts(user.id),
       listDatedSets(user.id),
@@ -69,15 +78,15 @@ async function build() {
       db.select({ tilCount: count() }).from(tils).where(eq(tils.userId, user.id)),
       listBooks(user.id),
       listEntries(user.id),
-      db.select({ categoryId: budgets.categoryId, amount: budgets.amount }).from(budgets).where(eq(budgets.userId, user.id)),
-      listAccounts(user.id),
+      db.select({ categoryId: budgets.categoryId, amount: budgets.amount }).from(budgets).where(budgetScope),
+      listAccounts(user.id, workspaceId),
       listBodyMetrics(user.id),
-      db.select().from(goals).where(and(eq(goals.userId, user.id), isNull(goals.archivedAt))),
-      db.select().from(goalMilestones).where(eq(goalMilestones.userId, user.id)),
+      db.select().from(goals).where(and(goalScope, isNull(goals.archivedAt))),
+      db.select().from(goalMilestones).where(workspaceId ? sql`exists (select 1 from ${goals} where ${goals.id} = ${goalMilestones.goalId} and ${goals.workspaceId} = ${workspaceId})` : eq(goalMilestones.userId, user.id)),
       db
         .select({ id: savingsGoals.id, name: savingsGoals.name, target: savingsGoals.target, saved: sql<number>`coalesce((select sum(${goalContributions.amount}) from ${goalContributions} where ${goalContributions.goalId} = ${savingsGoals.id}), 0)` })
         .from(savingsGoals)
-        .where(eq(savingsGoals.userId, user.id)),
+        .where(savingsScope),
       listUnlocked(user.id),
     ]);
 
@@ -89,22 +98,22 @@ async function build() {
       ? db
           .select({ date: transactions.date, total: sql<number>`sum(${transactions.amount})` })
           .from(transactions)
-          .where(and(eq(transactions.userId, user.id), eq(transactions.type, "expense"), inArray(transactions.categoryId, budgetCats), gte(transactions.date, since)))
+          .where(and(txnScope, eq(transactions.type, "expense"), inArray(transactions.categoryId, budgetCats), gte(transactions.date, since)))
           .groupBy(transactions.date)
       : Promise.resolve([]),
     budgetCats.length
       ? db
           .select({ month: sql<string>`substr(${transactions.date}, 1, 7)`, total: sql<number>`sum(${transactions.amount})` })
           .from(transactions)
-          .where(and(eq(transactions.userId, user.id), eq(transactions.type, "expense"), inArray(transactions.categoryId, budgetCats)))
+          .where(and(txnScope, eq(transactions.type, "expense"), inArray(transactions.categoryId, budgetCats)))
           .groupBy(sql`1`)
       : Promise.resolve([]),
     db
       .select({ month: sql<string>`substr(${transactions.date}, 1, 7)`, type: transactions.type, total: sql<number>`sum(${transactions.amount})` })
       .from(transactions)
-      .where(eq(transactions.userId, user.id))
+      .where(txnScope)
       .groupBy(sql`1`, transactions.type),
-    db.select({ date: sql<string | null>`min(${transactions.date})` }).from(transactions).where(eq(transactions.userId, user.id)),
+    db.select({ date: sql<string | null>`min(${transactions.date})` }).from(transactions).where(txnScope),
   ]);
   const budgetSpend = new Map(dailyBudgeted.map((r) => [r.date, Number(r.total)]));
   const thisMonth = monthOf(today);

@@ -8,12 +8,12 @@ import { draftFromParam, loadMoneyBase } from "@/server/queries/money-page";
 export const metadata: Metadata = { title: "Money" };
 
 export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
-  const [{ user, today, accounts, providerProps }, params] = await Promise.all([loadMoneyBase(), searchParams]);
+  const [{ user, workspaceId, today, accounts, providerProps }, params] = await Promise.all([loadMoneyBase(), searchParams]);
   const month = monthOf(today);
   const netWorth = accounts.reduce((s, a) => s + a.balance, 0);
 
   // Chart from when tracking began (first account or earliest transaction), up to 12 months.
-  const [oldest] = await listTransactions(user.id, { oldestFirst: true, limit: 1 });
+  const [oldest] = await listTransactions(user.id, { oldestFirst: true, limit: 1 }, workspaceId);
   const firstAccount = accounts.reduce<string>((min, a) => {
     const m = a.createdAt.toISOString().slice(0, 7);
     return m < min ? m : min;
@@ -22,11 +22,11 @@ export default async function MoneyPage({ searchParams }: PageProps<"/money">) {
   const from = [addMonths(month, -11), began, addMonths(month, -1)].sort()[1];
 
   const [series, monthly, spend, recent, recurring] = await Promise.all([
-    netWorthSeries(user.id, netWorth, from, month),
-    monthlyTotals(user.id, addMonths(month, -5), month),
-    categorySpend(user.id, month),
-    listTransactions(user.id, { limit: 8 }),
-    listRecurring(user.id),
+    netWorthSeries(user.id, netWorth, from, month, workspaceId),
+    monthlyTotals(user.id, addMonths(month, -5), month, workspaceId),
+    categorySpend(user.id, month, "expense", workspaceId),
+    listTransactions(user.id, { limit: 8 }, workspaceId),
+    listRecurring(user.id, workspaceId),
   ]);
 
   return (

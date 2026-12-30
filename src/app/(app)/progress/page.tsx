@@ -4,6 +4,9 @@ import { ProgressView } from "@/components/progress/progress-view";
 import { db } from "@/db";
 import { xpEvents } from "@/db/schema";
 import { addDays, startOfWeek } from "@/lib/dates";
+import { computeCrossModuleInsights } from "@/lib/growth";
+import { dayCompletion } from "@/lib/habits/stats";
+import { logMap } from "@/lib/habits/view";
 import { levelFromXp } from "@/lib/progress/levels";
 import { MODULES } from "@/lib/progress/modules";
 import { getProgress } from "@/server/progress";
@@ -27,6 +30,13 @@ export default async function ProgressPage() {
     return { week, xp };
   });
 
+  const { entries, workouts, sessions, habits } = p.summaryHistory;
+  const gymDays = new Set(workouts.filter((w) => w.finishedAt).map((w) => w.date));
+  const studyDays = new Set(sessions.map((s) => s.date));
+  const habitItems = habits.map((h) => ({ habit: h, logs: logMap(h) }));
+  const perfectDays = new Set(entries.map((e) => e.date).filter((d) => dayCompletion(habitItems, d).ratio === 1));
+  const insights = computeCrossModuleInsights({ entries, gymDays, studyDays, perfectDays });
+
   return (
     <ProgressView
       year={Number(p.today.slice(0, 4))}
@@ -42,6 +52,7 @@ export default async function ProgressPage() {
       metrics={p.metrics}
       unlocked={unlocked}
       recent={recent.map((r) => ({ source: r.source, amount: r.amount, at: r.createdAt.getTime() }))}
+      insights={insights}
     />
   );
 }

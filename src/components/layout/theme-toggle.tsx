@@ -53,7 +53,7 @@ export function ThemeToggle({ className }: { className?: string }) {
         className,
       )}
     >
-      <Sun className="size-4 scale-100 rotate-0 transition-transform duration-500 ease-out-expo dark:scale-0 dark:-rotate-90" />
+      <Sun className="size-4 scale-100 rotate-0 transition-transform duration-500 ease-out-expo dark:scale-0 dark:-rotate-90 [.brown_&]:scale-0 [.brown_&]:-rotate-90" />
       <Moon className="absolute size-4 scale-0 rotate-90 transition-transform duration-500 ease-out-expo dark:scale-100 dark:rotate-0" />
       <Leaf className="absolute size-4 scale-0 rotate-45 transition-transform duration-500 ease-out-expo [.brown_&]:scale-100 [.brown_&]:rotate-0" />
     </button>
@@ -65,9 +65,9 @@ export function ThemePicker() {
   const mounted = useHydrated();
   const activeTheme = mounted ? theme : "white";
   const options = [
-    { id: "white", label: "Paper", color: "#f4f2ee", ink: "#1d1b18", dots: ["#66896f", "#b56a4f", "#5b7ea0"] },
-    { id: "dark", label: "Charcoal", color: "#1a1917", ink: "#f3f0ea", dots: ["#8fb59a", "#d9957c", "#8eacca"] },
-    { id: "brown", label: "Cocoa", color: "#2a211c", ink: "#f6ede5", dots: ["#9fb88f", "#df9b7f", "#d0a77c"] },
+    { id: "white", label: "Acid Cream", color: "#fffdf5", ink: "#111111", dots: ["#8b5cf6", "#34d399", "#facc15"] },
+    { id: "dark", label: "Midnight Pop", color: "#0f0f12", ink: "#f4f4f0", dots: ["#a78bfa", "#34d399", "#fb7185"] },
+    { id: "brown", label: "Cocoa Pop", color: "#1a1412", ink: "#f5e6d3", dots: ["#fbbf24", "#4ade80", "#fb7185"] },
   ] as const;
   return (
     <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Theme">
@@ -78,17 +78,17 @@ export function ThemePicker() {
           role="radio"
           aria-checked={activeTheme === option.id}
           onClick={() => setTheme(option.id)}
-          className={`group rounded-2xl p-2 text-left transition-all ${activeTheme === option.id ? "bg-tint-soft text-tint-ink shadow-[inset_0_0_0_1.5px_var(--tint)]" : "bg-subtle hover:-translate-y-0.5"}`}
+          className={`group rounded-xl border-2 p-2 text-left transition-transform active:translate-y-0.5 ${activeTheme === option.id ? "border-foreground bg-tint text-on-tint shadow-[3px_3px_0_0_var(--border)]" : "border-border bg-surface hover:-translate-y-0.5"}`}
         >
-          <span className="mb-2 flex h-12 items-end justify-between rounded-xl p-2" style={{ background: option.color, color: option.ink }}>
+          <span className="mb-2 flex h-12 items-end justify-between rounded-lg border-2 border-foreground p-2" style={{ background: option.color, color: option.ink }}>
             <span className="flex gap-1">
               {option.dots.map((d) => (
-                <span key={d} className="size-2.5 rounded-full" style={{ background: d }} />
+                <span key={d} className="size-2.5 rounded-full border border-current" style={{ background: d }} />
               ))}
             </span>
-            <span className="h-2 w-6 rounded-full opacity-50" style={{ background: option.ink }} />
+            <span className="h-2 w-6 rounded-sm opacity-70" style={{ background: option.ink }} />
           </span>
-          <span className="px-1 text-xs font-medium">{option.label}</span>
+          <span className="px-1 text-xs font-bold">{option.label}</span>
         </button>
       ))}
     </div>

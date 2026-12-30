@@ -3,15 +3,23 @@ import type { TxnDraft } from "@/components/money/money-context";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { listAccounts, listCategories, prepareMoney } from "./money";
 import { getToday } from "@/server/today";
+import { resolveActiveWorkspaceId } from "@/server/workspaces";
 
 /** Shared setup for every money/budget page. */
 export async function loadMoneyBase() {
   const user = await getCurrentUser();
-  const today = await getToday();
-  await prepareMoney(user.id, today);
-  const [accounts, categories] = await Promise.all([listAccounts(user.id), listCategories(user.id)]);
+  const [today, workspaceId] = await Promise.all([
+    getToday(),
+    resolveActiveWorkspaceId(user.id, user.activeWorkspaceId),
+  ]);
+  await prepareMoney(user.id, today, workspaceId);
+  const [accounts, categories] = await Promise.all([
+    listAccounts(user.id, workspaceId),
+    listCategories(user.id, workspaceId),
+  ]);
   return {
     user,
+    workspaceId,
     today,
     accounts,
     currency: user.settings.currency ?? "INR",

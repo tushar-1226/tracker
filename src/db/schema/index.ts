@@ -1,4 +1,5 @@
 export * from "./users";
+export * from "./workspaces";
 export * from "./habits";
 export * from "./xp";
 export * from "./money";

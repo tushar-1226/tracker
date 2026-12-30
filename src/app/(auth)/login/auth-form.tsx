@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowRight, LoaderCircle } from "lucide-react";
-import { useActionState, useEffect } from "react";
+import { ArrowRight, LoaderCircle, Ticket } from "lucide-react";
+import { useActionState, useEffect, useState } from "react";
 import { Magnetic } from "@/components/motion/magnetic";
 import { Stagger, StaggerItem } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { login, signup } from "@/server/actions/auth";
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+export function AuthForm({
+  initialMode,
+  hasUser,
+  inviteToken,
+  invitePreview,
+}: {
+  initialMode: "login" | "signup";
+  hasUser: boolean;
+  inviteToken?: string;
+  invitePreview?: { email: string | null; workspaceName: string | null } | null;
+}) {
+  const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [state, action, pending] = useActionState(mode === "login" ? login : signup, undefined);
   const errors = state?.errors;
 
@@ -25,16 +36,40 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           track<span className="text-muted">.</span>
         </p>
         <h1 className="text-4xl font-semibold tracking-tight">
-          {mode === "login" ? "Welcome back." : "Let’s set you up."}
+          {mode === "login" ? "Welcome back." : invitePreview?.workspaceName ? `Join ${invitePreview.workspaceName}.` : "Let’s set you up."}
         </h1>
         <p className="mt-2 text-sm text-muted">
           {mode === "login"
             ? "Log in to keep your streaks alive."
-            : "Create your private account. Only you will use this tracker."}
+            : hasUser
+              ? "Create your account using an invite link or code."
+              : "Create the owner account for this tracker."}
         </p>
+        {mode === "signup" && invitePreview && (
+          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-subtle px-3.5 py-1.5 text-xs font-medium">
+            <Ticket className="size-3.5 text-muted" />
+            <span>{invitePreview.workspaceName ? `Invite to ${invitePreview.workspaceName}` : "Valid invite"}</span>
+          </div>
+        )}
       </StaggerItem>
 
       <form action={action} className="mt-10 space-y-5" noValidate>
+        {mode === "signup" && hasUser && (
+          <StaggerItem>
+            <Field id="invite" label="Invite code" error={errors?.invite?.[0]}>
+              <Input
+                id="invite"
+                name="invite"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                defaultValue={state?.values?.invite ?? inviteToken ?? ""}
+                placeholder="Paste invite code"
+                aria-invalid={!!errors?.invite}
+              />
+            </Field>
+          </StaggerItem>
+        )}
         {mode === "signup" && (
           <StaggerItem>
             <Field id="name" label="Name" error={errors?.name?.[0]}>
@@ -54,7 +89,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="next"
-              defaultValue={state?.values?.email}
+              defaultValue={state?.values?.email ?? invitePreview?.email ?? ""}
               placeholder="you@example.com"
               aria-invalid={!!errors?.email}
             />
@@ -98,6 +133,20 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </Magnetic>
         </StaggerItem>
       </form>
+
+      {hasUser && (
+        <div className="mt-6 text-center text-sm text-muted">
+          {mode === "login" ? (
+            <button type="button" onClick={() => setMode("signup")} className="underline-offset-4 hover:text-foreground hover:underline">
+              Have an invite code? Create an account
+            </button>
+          ) : (
+            <button type="button" onClick={() => setMode("login")} className="underline-offset-4 hover:text-foreground hover:underline">
+              Already have an account? Log in
+            </button>
+          )}
+        </div>
+      )}
     </Stagger>
   );
 }

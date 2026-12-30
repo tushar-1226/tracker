@@ -1,22 +1,25 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { HabitDetail } from "@/components/habits/habit-detail";
-import { getCurrentUser, verifySession } from "@/lib/auth/dal";
+import { getCurrentUser } from "@/lib/auth/dal";
 import { getHabit } from "@/server/queries/habits";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { reminders } from "@/db/schema";
 import { getToday } from "@/server/today";
+import { resolveActiveWorkspaceId } from "@/server/workspaces";
 
 export async function generateMetadata({ params }: PageProps<"/habits/[id]">): Promise<Metadata> {
-  const [{ userId }, { id }] = await Promise.all([verifySession(), params]);
-  const habit = await getHabit(userId, id);
+  const [user, { id }] = await Promise.all([getCurrentUser(), params]);
+  const workspaceId = await resolveActiveWorkspaceId(user.id, user.activeWorkspaceId);
+  const habit = await getHabit(user.id, id, workspaceId);
   return { title: habit?.name ?? "Habit" };
 }
 
 export default async function HabitPage({ params }: PageProps<"/habits/[id]">) {
   const [user, { id }, today] = await Promise.all([getCurrentUser(), params, getToday()]);
-  const habit = await getHabit(user.id, id);
+  const workspaceId = await resolveActiveWorkspaceId(user.id, user.activeWorkspaceId);
+  const habit = await getHabit(user.id, id, workspaceId);
   if (!habit) notFound();
   const { archived, ...view } = habit;
   const reminder = await db.query.reminders.findFirst({

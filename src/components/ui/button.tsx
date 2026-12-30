@@ -1,12 +1,13 @@
 import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
-// Soft pills: filled primary, quiet secondary, tinted soft, transparent ghost.
 const variants = {
-  primary: "bg-foreground text-background shadow-soft hover:-translate-y-0.5 hover:shadow-lift hover:opacity-95",
-  outline: "bg-subtle text-foreground shadow-sm hover:-translate-y-0.5 hover:bg-foreground hover:text-background",
-  soft: "bg-tint-soft text-tint-ink hover:-translate-y-0.5 hover:bg-tint hover:text-on-tint",
-  ghost: "bg-transparent hover:bg-subtle",
+  primary:
+    "border-2 border-border bg-foreground text-background shadow-[3px_3px_0_0_var(--tint)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--tint)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none",
+  outline:
+    "border-2 border-border bg-surface text-foreground shadow-[3px_3px_0_0_var(--shadow-color)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--shadow-color)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none",
+  soft: "border-2 border-border bg-tint text-on-tint shadow-[3px_3px_0_0_var(--shadow-color)] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0_0_var(--shadow-color)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none",
+  ghost: "border-2 border-transparent bg-transparent hover:border-border hover:bg-subtle",
 } as const;
 
 const sizes = {
@@ -27,7 +28,7 @@ export function Button({ className, variant = "primary", size = "md", asChild, .
   return (
     <Comp
       className={cn(
-        "inline-flex select-none items-center justify-center gap-2 rounded-2xl font-medium whitespace-nowrap transition-[color,background-color,opacity,transform,box-shadow] duration-200 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
+        "inline-flex select-none items-center justify-center gap-2 rounded-xl font-bold whitespace-nowrap transition-[color,background-color,transform,box-shadow] duration-150 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
         variants[variant],
         sizes[size],
         className,

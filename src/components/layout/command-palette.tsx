@@ -68,8 +68,8 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
         }}
         label="Command palette"
         filter={filterCommands}
-        overlayClassName="fixed inset-0 z-50 bg-background/60 md:backdrop-blur-sm data-[state=open]:animate-[fade-in_200ms_ease-out]"
-        contentClassName="fixed top-[18vh] left-1/2 z-50 w-[min(92vw,560px)] -translate-x-1/2 overflow-hidden rounded-[2rem] bg-surface shadow-lift data-[state=open]:animate-[palette-in_300ms_var(--ease-out-expo)]"
+        overlayClassName="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-[fade-in_200ms_ease-out]"
+        contentClassName="fixed top-[18vh] left-1/2 z-50 w-[min(92vw,560px)] -translate-x-1/2 overflow-hidden rounded-2xl border-2 border-border bg-surface shadow-[6px_6px_0_0_var(--shadow-color)] data-[state=open]:animate-[palette-in_250ms_var(--ease-out-expo)]"
       >
         <div className="flex items-center gap-3 border-b border-hairline px-5">
           <Command.Input

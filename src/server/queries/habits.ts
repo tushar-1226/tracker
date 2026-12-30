@@ -31,26 +31,29 @@ async function withLogs(rows: Habit[]): Promise<HabitView[]> {
   }));
 }
 
-export async function listHabits(userId: string) {
+export async function listHabits(userId: string, workspaceId: string | null = null) {
+  const scope = workspaceId ? eq(habits.workspaceId, workspaceId) : and(eq(habits.userId, userId), isNull(habits.workspaceId));
   const rows = await db
     .select()
     .from(habits)
-    .where(and(eq(habits.userId, userId), isNull(habits.archivedAt)))
+    .where(and(scope, isNull(habits.archivedAt)))
     .orderBy(asc(habits.position), asc(habits.createdAt));
   return withLogs(rows);
 }
 
-export async function listArchivedHabits(userId: string) {
+export async function listArchivedHabits(userId: string, workspaceId: string | null = null) {
+  const scope = workspaceId ? eq(habits.workspaceId, workspaceId) : and(eq(habits.userId, userId), isNull(habits.workspaceId));
   return db
     .select({ id: habits.id, name: habits.name, icon: habits.icon })
     .from(habits)
-    .where(and(eq(habits.userId, userId), isNotNull(habits.archivedAt)))
+    .where(and(scope, isNotNull(habits.archivedAt)))
     .orderBy(asc(habits.name));
 }
 
-export const getHabit = cache(async (userId: string, id: string) => {
+export const getHabit = cache(async (userId: string, id: string, workspaceId: string | null = null) => {
+  const scope = workspaceId ? eq(habits.workspaceId, workspaceId) : and(eq(habits.userId, userId), isNull(habits.workspaceId));
   const row = await db.query.habits.findFirst({
-    where: and(eq(habits.id, id), eq(habits.userId, userId)),
+    where: and(eq(habits.id, id), scope),
   });
   if (!row) return null;
   const [view] = await withLogs([row]);

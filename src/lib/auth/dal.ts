@@ -17,11 +17,11 @@ const loadSession = cache(async () => {
   if (!session?.userId) return { user: null, stale: false };
   const row = await db.query.users.findFirst({
     where: eq(users.id, session.userId),
-    columns: { id: true, name: true, email: true, settings: true, xp: true, createdAt: true, sessionVersion: true, progressSyncedAt: true, progressChangedAt: true },
+    columns: { id: true, name: true, email: true, role: true, activeWorkspaceId: true, settings: true, xp: true, createdAt: true, sessionVersion: true, progressSyncedAt: true, progressChangedAt: true },
   });
   if (!row || row.sessionVersion !== (session.v ?? 0)) return { user: null, stale: true };
-  const { id, name, email, settings, xp, createdAt, progressSyncedAt, progressChangedAt } = row;
-  return { user: { id, name, email, settings, xp, createdAt, progressSyncedAt, progressChangedAt }, stale: false };
+  const { id, name, email, role, activeWorkspaceId, settings, xp, createdAt, progressSyncedAt, progressChangedAt } = row;
+  return { user: { id, name, email, role, activeWorkspaceId, settings, xp, createdAt, progressSyncedAt, progressChangedAt }, stale: false };
 });
 
 async function requireUser() {

@@ -11,6 +11,8 @@ const ALLOWED = [
   /\.(update|delete)\(users\)[\s\S]*\.where\(eq\(users\.id, (user\.id|userId)\)\)/, // a user's own row
   /\.delete\(loginFailures\)/, // not per-user
   /\.delete\(table\)\.where\(eq\(table\.userId, userId\)\)/, // data-transfer, generic over tables
+  /\.update\(invites\)[\s\S]*\.where\(eq\(invites\.id, inv\.id\)\)/, // atomic invite acceptance during signup
+  /\.update\(invites\)[\s\S]*\.where\(and\(eq\(invites\.id, inv\.id\), eq\(invites\.invitedBy, inv\.invitedBy\)\)\)/, // workspace invite acceptance
 ];
 
 function* sourceFiles(dir: string): Generator<string> {
@@ -29,7 +31,7 @@ it("scopes every update and delete to the user", () => {
       const end = src.indexOf(";", m.index);
       const stmt = src.slice(m.index, end).replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")");
       const where = stmt.split(".where(").slice(1).join(".where(");
-      if (/userId/.test(where) || ALLOWED.some((re) => re.test(stmt.replace(/ \./g, ".")))) continue;
+      if (/userId|workspaceId/.test(where) || ALLOWED.some((re) => re.test(stmt.replace(/ \./g, ".")))) continue;
       unscoped.push(`${file}:${src.slice(0, m.index).split("\n").length}: ${stmt.slice(0, 120)}`);
     }
   }

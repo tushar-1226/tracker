@@ -1,10 +1,11 @@
 "use server";
 
-import { and, desc, eq, ilike, or } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { books, categories, habits, journalEntries, notes, transactions } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { formatMoney } from "@/lib/money/math";
+import { resolveActiveWorkspaceId } from "@/server/workspaces";
 
 export type SearchHit = { id: string; kind: "note" | "journal" | "transaction" | "book" | "habit"; title: string; sub: string; href: string };
 
@@ -25,8 +26,11 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
   if (q.length < 2) return [];
   const user = await getCurrentUser();
   const userId = user.id;
+  const workspaceId = await resolveActiveWorkspaceId(userId, user.activeWorkspaceId);
   const pattern = `%${q.replace(/[%_\\]/g, "")}%`;
   const currency = user.settings.currency ?? "INR";
+  const txnScope = workspaceId ? eq(transactions.workspaceId, workspaceId) : and(eq(transactions.userId, userId), isNull(transactions.workspaceId));
+  const habitScope = workspaceId ? eq(habits.workspaceId, workspaceId) : and(eq(habits.userId, userId), isNull(habits.workspaceId));
 
   const [noteRows, journalRows, txnRows, bookRows, habitRows] = await Promise.all([
     db
@@ -45,7 +49,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       .select({ id: transactions.id, type: transactions.type, amount: transactions.amount, date: transactions.date, note: transactions.note, category: categories.name })
       .from(transactions)
       .leftJoin(categories, eq(categories.id, transactions.categoryId))
-      .where(and(eq(transactions.userId, userId), or(ilike(transactions.note, pattern), ilike(categories.name, pattern))))
+      .where(and(txnScope, or(ilike(transactions.note, pattern), ilike(categories.name, pattern))))
       .orderBy(desc(transactions.date))
       .limit(LIMIT),
     db
@@ -56,7 +60,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     db
       .select({ id: habits.id, name: habits.name })
       .from(habits)
-      .where(and(eq(habits.userId, userId), ilike(habits.name, pattern)))
+      .where(and(habitScope, ilike(habits.name, pattern)))
       .limit(LIMIT),
   ]);
 

@@ -148,4 +148,31 @@ describe("auth actions", () => {
     spy.mockRestore();
     expect(r?.message).toMatch(/Something went wrong/);
   });
+
+  it("allows invited users to sign up and join a shared workspace, then blocks reuse of the invite", async () => {
+    const { signup } = await import("./auth");
+    const [owner] = await pg.select().from(schema.users);
+    const [ws] = await pg.insert(schema.workspaces).values({ name: "Household", createdBy: owner.id }).returning();
+    await pg.insert(schema.workspaceMembers).values({ workspaceId: ws.id, userId: owner.id, role: "owner" });
+    await pg.insert(schema.invites).values({
+      token: "inv-household-1",
+      email: "partner@example.com",
+      workspaceId: ws.id,
+      workspaceRole: "member",
+      invitedBy: owner.id,
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+
+    const wrongEmail = await signup(undefined, form({ name: "Other", email: "other@example.com", password: "correct horse", invite: "inv-household-1" }));
+    expect(wrongEmail?.message).toMatch(/different email/);
+
+    const to = await redirectedTo(signup(undefined, form({ name: "Partner", email: "partner@example.com", password: "correct horse", invite: "inv-household-1" })));
+    expect(to).toContain("NEXT_REDIRECT");
+
+    const members = await pg.select().from(schema.workspaceMembers);
+    expect(members).toHaveLength(2);
+
+    const reused = await signup(undefined, form({ name: "Again", email: "partner2@example.com", password: "correct horse", invite: "inv-household-1" }));
+    expect(reused?.message).toMatch(/invalid or has expired/);
+  });
 });

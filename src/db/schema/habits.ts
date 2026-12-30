@@ -2,6 +2,7 @@ import { doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqu
 import type { Frequency } from "@/lib/habits/stats";
 import { HABIT_TYPES } from "./enums";
 import { users } from "./users";
+import { workspaces } from "./workspaces";
 
 export const habits = pgTable(
   "habits",
@@ -12,6 +13,7 @@ export const habits = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     icon: text("icon").notNull().default("circle"),
     type: text("type", { enum: HABIT_TYPES }).notNull().default("check"),

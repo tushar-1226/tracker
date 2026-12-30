@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { type UserSettings, categories, transactions, users, xpEvents } from "@/db/schema";
 import { type Day, eachDay } from "@/lib/dates";
@@ -29,9 +29,9 @@ export type SummaryHistory = {
   xpRows: { amount: number; createdAt: Date }[];
 };
 
-export async function loadSummaryHistory(userId: string): Promise<SummaryHistory> {
+export async function loadSummaryHistory(userId: string, workspaceId: string | null = null): Promise<SummaryHistory> {
   const [habits, workouts, history, library, sessions, bookData, entries, xpRows] = await Promise.all([
-    listHabits(userId),
+    listHabits(userId, workspaceId),
     listWorkouts(userId),
     listDatedSets(userId),
     listExercises(userId),
@@ -44,18 +44,19 @@ export async function loadSummaryHistory(userId: string): Promise<SummaryHistory
 }
 
 /** The two money queries that depend on the period. */
-async function periodMoney(userId: string, from: Day, to: Day) {
+async function periodMoney(userId: string, from: Day, to: Day, workspaceId: string | null = null) {
+  const txnScope = workspaceId ? eq(transactions.workspaceId, workspaceId) : and(eq(transactions.userId, userId), isNull(transactions.workspaceId));
   const [totals, spendByCategory] = await Promise.all([
     db
       .select({ type: transactions.type, total: sql<number>`coalesce(sum(${transactions.amount}), 0)` })
       .from(transactions)
-      .where(and(eq(transactions.userId, userId), gte(transactions.date, from), lte(transactions.date, to)))
+      .where(and(txnScope, gte(transactions.date, from), lte(transactions.date, to)))
       .groupBy(transactions.type),
     db
       .select({ name: categories.name, total: sql<number>`sum(${transactions.amount})` })
       .from(transactions)
       .leftJoin(categories, eq(categories.id, transactions.categoryId))
-      .where(and(eq(transactions.userId, userId), eq(transactions.type, "expense"), gte(transactions.date, from), lte(transactions.date, to)))
+      .where(and(txnScope, eq(transactions.type, "expense"), gte(transactions.date, from), lte(transactions.date, to)))
       .groupBy(transactions.categoryId, categories.name)
       .orderBy(sql`2 desc`)
       .limit(3),
@@ -72,8 +73,12 @@ export async function getPeriodSummaries(
   settings: UserSettings,
   periods: [from: Day, to: Day][],
   history?: SummaryHistory | Promise<SummaryHistory>,
+  workspaceId: string | null = null,
 ) {
-  const [data, ...money] = await Promise.all([history ?? loadSummaryHistory(userId), ...periods.map(([from, to]) => periodMoney(userId, from, to))]);
+  const [data, ...money] = await Promise.all([
+    history ?? loadSummaryHistory(userId, workspaceId),
+    ...periods.map(([from, to]) => periodMoney(userId, from, to, workspaceId)),
+  ]);
   return periods.map(([from, to], i) => summarize(data, settings, from, to, money[i]));
 }
 

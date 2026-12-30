@@ -3,14 +3,16 @@ import { HabitsBoard } from "@/components/habits/habits-board";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { listArchivedHabits, listHabits } from "@/server/queries/habits";
 import { getToday } from "@/server/today";
+import { resolveActiveWorkspaceId } from "@/server/workspaces";
 
 export const metadata: Metadata = { title: "Habits" };
 
 export default async function HabitsPage({ searchParams }: PageProps<"/habits">) {
   const user = await getCurrentUser();
+  const workspaceId = await resolveActiveWorkspaceId(user.id, user.activeWorkspaceId);
   const [habits, archived, today, params] = await Promise.all([
-    listHabits(user.id),
-    listArchivedHabits(user.id),
+    listHabits(user.id, workspaceId),
+    listArchivedHabits(user.id, workspaceId),
     getToday(),
     searchParams,
   ]);

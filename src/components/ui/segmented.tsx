@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 
-/** iOS-style segmented control: a sliding raised thumb on a soft track. */
+/** Neo-Brutalist segmented switch with crisp border & solid pop thumb. */
 export function Segmented<T extends string>({
   name,
   value,
@@ -20,7 +20,7 @@ export function Segmented<T extends string>({
 }) {
   const id = useId();
   return (
-    <div role="radiogroup" className={cn("flex rounded-full bg-subtle p-1", className)}>
+    <div role="radiogroup" className={cn("flex rounded-xl border-2 border-border bg-subtle p-1", className)}>
       {name && <input type="hidden" name={name} value={value} />}
       {options.map((o) => {
         const active = o.value === value;
@@ -31,10 +31,10 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={cn("relative h-9 flex-1 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors", active ? "text-foreground" : "text-muted hover:text-foreground")}
+            className={cn("relative h-9 flex-1 rounded-lg px-3 text-[13px] font-bold whitespace-nowrap transition-colors", active ? "text-on-tint" : "text-muted hover:text-foreground")}
           >
             {active && (
-              <motion.span layoutId={`seg-${id}`} className="absolute inset-0 rounded-full bg-surface shadow-soft" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+              <motion.span layoutId={`seg-${id}`} className="absolute inset-0 rounded-lg border-2 border-border bg-tint shadow-[2px_2px_0_0_var(--shadow-color)]" transition={{ type: "spring", stiffness: 520, damping: 36 }} />
             )}
             <span className="relative">{o.label}</span>
           </button>

@@ -62,3 +62,31 @@ export function compareByDays<T extends { date: Day }>(entries: T[], days: Set<D
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
   return { with: mean(inside), without: mean(outside), n: [inside.length, outside.length] as const };
 }
+
+const MIN_INSIGHT_DAYS = 3;
+const roundOne = (n: number) => Math.round(n * 10) / 10;
+
+/** Cross-module comparisons (mood/sleep vs gym, study, and habits). Only emits when both sides have >= 3 days. */
+export function computeCrossModuleInsights(input: {
+  entries: { date: Day; mood: number | null; sleepHours: number | null }[];
+  gymDays: Set<Day>;
+  studyDays: Set<Day>;
+  perfectDays: Set<Day>;
+}): string[] {
+  const insights: string[] = [];
+  const say = (days: Set<Day>, what: string, field: "mood" | "sleepHours", unit = "") => {
+    const r = compareByDays(input.entries, days, (e) => e[field]);
+    if (r.with === null || r.without === null || r.n[0] < MIN_INSIGHT_DAYS || r.n[1] < MIN_INSIGHT_DAYS) return;
+    if (Math.abs(r.with - r.without) < 0.3) return;
+    const metric = field === "mood" ? "Mood averages" : "You sleep";
+    insights.push(`${metric} ${roundOne(r.with)}${unit} ${what}, vs ${roundOne(r.without)}${unit} otherwise.`);
+  };
+  const sleptWell = new Set(input.entries.filter((e) => (e.sleepHours ?? 0) >= 7).map((e) => e.date));
+
+  say(input.gymDays, "on gym days", "mood");
+  say(input.gymDays, "on gym days", "sleepHours", " h");
+  say(input.perfectDays, "on days you finish every habit", "mood");
+  say(input.studyDays, "on days you study", "mood");
+  say(sleptWell, "after 7+ hours of sleep", "mood");
+  return insights;
+}

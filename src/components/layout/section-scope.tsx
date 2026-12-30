@@ -34,7 +34,6 @@ export function SectionScope({ children }: { children: React.ReactNode }) {
   }, [section]);
   return (
     <div data-section={section} className="contents">
-      <div aria-hidden className="aurora" />
       {children}
     </div>
   );

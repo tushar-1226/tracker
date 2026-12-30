@@ -23,6 +23,9 @@ export type UserSettings = {
   timeZone?: string;
 };
 
+export const USER_ROLES = ["owner", "member"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
 export const users = pgTable("users", {
   id: text("id")
     .primaryKey()
@@ -30,6 +33,9 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  role: text("role", { enum: USER_ROLES }).notNull().default("member"),
+  /** Active shared workspace; null means Personal space. */
+  activeWorkspaceId: text("active_workspace_id"),
   settings: jsonb("settings")
     .$type<UserSettings>()
     .notNull()

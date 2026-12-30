@@ -32,6 +32,7 @@ export function ProgressView({
   metrics,
   unlocked,
   recent,
+  insights = [],
 }: {
   year: number;
   overall: { level: number; current: number; needed: number; progress: number };
@@ -42,6 +43,7 @@ export function ProgressView({
   metrics: AchievementMetrics;
   unlocked: Record<string, number>;
   recent: { source: string; amount: number; at: number }[];
+  insights?: string[];
 }) {
   const earned = Object.values(unlocked).reduce((s, n) => s + n, 0);
   const possible = ACHIEVEMENTS.reduce((s, a) => s + a.thresholds.length, 0);
@@ -167,6 +169,21 @@ export function ProgressView({
           </ChartCard>
         </Reveal>
       </div>
+
+      {insights.length > 0 && (
+        <Reveal className="mt-4">
+          <Card className="p-6">
+            <CardLabel>Patterns across your data</CardLabel>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {insights.map((line) => (
+                <li key={line} className="rounded-2xl bg-subtle/60 px-4 py-3 text-sm">
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </Reveal>
+      )}
 
       <Reveal className="mt-10 mb-4">
         <h2 className="text-xl font-semibold tracking-tight">Trophy case</h2>

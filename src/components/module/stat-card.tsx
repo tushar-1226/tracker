@@ -25,36 +25,37 @@ export function StatCard({
   unit?: string;
   hint: string;
   tint?: Tint;
-  /** Optional 0–1 meter toward a target, drawn along the bottom. */
   progress?: number;
 }) {
   return (
     <Link
       href={href}
-     
       className={cn(
-        "group relative flex h-full flex-col justify-between gap-6 overflow-hidden rounded-3xl bg-surface p-5 md:gap-8 md:p-6 transition-transform duration-300 hover:-translate-y-0.5",
+        "group relative flex h-full flex-col justify-between gap-5 overflow-hidden rounded-2xl bg-surface p-5 transition-transform duration-150 hover:-translate-x-[1px] hover:-translate-y-[1px] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none md:gap-6 md:p-6",
         tint && `tint-${tint}`,
       )}
     >
-      {/* Tinted wash that blooms on hover. */}
-      <span aria-hidden className="tint-glow pointer-events-none absolute inset-0 opacity-70 transition-opacity duration-500 group-hover:opacity-100" />
-      <div className="relative flex items-center justify-between">
-        <span className="flex items-center gap-3">
-          <IconChip icon={icon} size="sm" className="rounded-xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6" />
+      <div className="relative flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2.5">
+          <IconChip icon={icon} size="sm" className="transition-transform duration-150 group-hover:-rotate-6" />
           <CardLabel>{label}</CardLabel>
         </span>
-        <ArrowUpRight className="size-4 text-tint-ink opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
+        <span className="flex size-7 items-center justify-center rounded-lg border-2 border-border bg-subtle text-foreground transition-colors group-hover:bg-tint group-hover:text-on-tint">
+          <ArrowUpRight className="size-3.5" strokeWidth={2.4} />
+        </span>
       </div>
       <div className="relative">
         <p className="flex items-baseline gap-1.5">
-          <NumberTicker value={value} prefix={prefix} className="tabular text-3xl font-medium md:text-4xl" />
-          {unit && <span className="text-sm text-muted">{unitLabel(value, unit)}</span>}
+          <NumberTicker value={value} prefix={prefix} className="tabular text-3xl font-black md:text-4xl" />
+          {unit && <span className="text-xs font-bold text-muted md:text-sm">{unitLabel(value, unit)}</span>}
         </p>
-        <p className="mt-1 truncate text-sm text-muted">{hint}</p>
+        <p className="mt-1 truncate text-xs font-medium text-muted md:text-sm">{hint}</p>
         {progress !== undefined && (
-          <span className="mt-4 block h-1.5 overflow-hidden rounded-full bg-tint-soft">
-            <span className="block h-full rounded-full bg-tint-gradient transition-[width] duration-700" style={{ width: `${Math.min(1, Math.max(0.03, progress)) * 100}%` }} />
+          <span className="mt-3.5 block h-2.5 overflow-hidden rounded-full border-2 border-border bg-subtle">
+            <span
+              className="block h-full bg-tint transition-[width] duration-700 ease-out-expo"
+              style={{ width: `${Math.min(1, Math.max(0.05, progress)) * 100}%` }}
+            />
           </span>
         )}
       </div>

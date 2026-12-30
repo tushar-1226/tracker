@@ -3,99 +3,96 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---------- Tokens ---------- */
-/*
- * Warm neutrals plus one muted, earthy tint per section. `--tint` is the colour of the
- * section you're in (set by <SectionScope> via data-section); it's a registered property
- * so the whole UI cross-fades when you navigate.
- */
+/* ---------- Neo-Brutalist Pop Tokens ---------- */
 @property --tint {
   syntax: "<color>";
   inherits: true;
-  initial-value: #56609a;
+  initial-value: #7c3aed;
 }
 
 :root,
 .white {
-  /* Light — warm paper. */
-  --background: #f4f2ee;
-  --surface: #fffefc;
-  --subtle: #edeae4;
-  --border: #e5e1d9;
-  --hairline: #e5e1d9;
-  --muted: #757068;
-  --foreground: #1d1b18;
-  --inverse: #fffefc;
-  --highlight: rgb(255 255 255 / 0.7);
-  --shadow-soft: inset 0 1px 0 var(--highlight), 0 1px 2px rgb(60 45 25 / 0.05), 0 14px 36px -16px rgb(60 45 25 / 0.16);
-  --shadow-lift: inset 0 1px 0 var(--highlight), 0 2px 8px rgb(60 45 25 / 0.06), 0 28px 60px -22px rgb(60 45 25 / 0.26);
+  /* Light — Acid Cream & Pitch Ink */
+  --background: #fffdf5;
+  --surface: #ffffff;
+  --subtle: #fef3c7;
+  --border: #111111;
+  --hairline: #111111;
+  --muted: #52525b;
+  --foreground: #111111;
+  --inverse: #ffffff;
+  --highlight: transparent;
+  --shadow-color: #111111;
+  --shadow-soft: 3px 3px 0 0 var(--shadow-color);
+  --shadow-lift: 5px 5px 0 0 var(--shadow-color);
 
-  --c-accent: #56609a; /* ink indigo */
-  --c-habits: #66896f; /* sage */
-  --c-money: #7a8550; /* moss */
-  --c-fitness: #b56a4f; /* terracotta */
-  --c-learning: #5b7ea0; /* dusty blue */
-  --c-reading: #ad8644; /* ochre */
-  --c-mind: #8a6a8d; /* plum */
-  --c-astro: #6c67a6; /* twilight */
-  --on-tint: #ffffff;
+  --c-accent: #8b5cf6; /* pop violet */
+  --c-habits: #34d399; /* acid mint */
+  --c-money: #facc15; /* sunburst yellow */
+  --c-fitness: #fb7185; /* punch coral */
+  --c-learning: #38bdf8; /* sky cyan */
+  --c-reading: #fb923c; /* tangerine */
+  --c-mind: #f472b6; /* bubblegum pink */
+  --c-astro: #a78bfa; /* periwinkle */
+  --on-tint: #111111;
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: light;
 }
 
 .dark {
-  /* Dark — warm charcoal; tints lift and soften to stay calm on black. */
-  --background: #100f0e;
-  --surface: #1a1917;
-  --subtle: #252320;
-  --border: #2f2c28;
-  --hairline: #2f2c28;
-  --muted: #918b82;
-  --foreground: #f3f0ea;
-  --inverse: #100f0e;
-  --highlight: rgb(255 255 255 / 0.05);
-  --shadow-soft: inset 0 1px 0 var(--highlight), 0 0 0 1px rgb(255 255 255 / 0.03), 0 16px 40px -16px rgb(0 0 0 / 0.7);
-  --shadow-lift: inset 0 1px 0 var(--highlight), 0 0 0 1px rgb(255 255 255 / 0.05), 0 28px 56px -16px rgb(0 0 0 / 0.85);
+  /* Dark — Midnight Pop */
+  --background: #0f0f12;
+  --surface: #18181d;
+  --subtle: #24242c;
+  --border: #f4f4f0;
+  --hairline: #3f3f46;
+  --muted: #a1a1aa;
+  --foreground: #f4f4f0;
+  --inverse: #0f0f12;
+  --highlight: transparent;
+  --shadow-color: var(--tint);
+  --shadow-soft: 3px 3px 0 0 var(--shadow-color);
+  --shadow-lift: 5px 5px 0 0 var(--shadow-color);
 
-  --c-accent: #949fd6;
-  --c-habits: #8fb59a;
-  --c-money: #a8b27a;
-  --c-fitness: #d9957c;
-  --c-learning: #8eacca;
-  --c-reading: #d4b175;
-  --c-mind: #b99bbb;
-  --c-astro: #a39fd8;
-  --on-tint: #100f0e;
+  --c-accent: #a78bfa;
+  --c-habits: #34d399;
+  --c-money: #facc15;
+  --c-fitness: #fb7185;
+  --c-learning: #38bdf8;
+  --c-reading: #fb923c;
+  --c-mind: #f472b6;
+  --c-astro: #818cf8;
+  --on-tint: #111111;
   color-scheme: dark;
 }
 
 .brown {
-  /* Cocoa — the dark palette steeped in warm brown. */
-  --background: #1f1915;
-  --surface: #2a211c;
-  --subtle: #372b24;
-  --border: #46372d;
-  --hairline: #46372d;
-  --muted: #bba795;
-  --foreground: #f6ede5;
-  --inverse: #1f1915;
-  --highlight: rgb(255 240 225 / 0.06);
-  --shadow-soft: inset 0 1px 0 var(--highlight), 0 1px 2px rgb(0 0 0 / 0.18), 0 18px 42px -18px rgb(0 0 0 / 0.5);
-  --shadow-lift: inset 0 1px 0 var(--highlight), 0 2px 8px rgb(0 0 0 / 0.2), 0 30px 64px -20px rgb(0 0 0 / 0.7);
+  /* Cocoa Pop — Espresso & Cream */
+  --background: #1a1412;
+  --surface: #261e1a;
+  --subtle: #362a24;
+  --border: #f5e6d3;
+  --hairline: #57443a;
+  --muted: #c4ab97;
+  --foreground: #f5e6d3;
+  --inverse: #1a1412;
+  --highlight: transparent;
+  --shadow-color: var(--tint);
+  --shadow-soft: 3px 3px 0 0 var(--shadow-color);
+  --shadow-lift: 5px 5px 0 0 var(--shadow-color);
 
-  --c-accent: #d0a77c;
-  --c-habits: #9fb88f;
-  --c-money: #b5b07a;
-  --c-fitness: #df9b7f;
-  --c-learning: #9fb1c4;
-  --c-reading: #dcb574;
-  --c-mind: #c6a0b4;
-  --c-astro: #b0a3d3;
-  --on-tint: #1f1915;
+  --c-accent: #fbbf24;
+  --c-habits: #4ade80;
+  --c-money: #facc15;
+  --c-fitness: #fb7185;
+  --c-learning: #38bdf8;
+  --c-reading: #fb923c;
+  --c-mind: #e879f9;
+  --c-astro: #a78bfa;
+  --on-tint: #111111;
   color-scheme: dark;
 }
 
-/* Which tint each section uses. Unknown sections fall back to the accent. */
 :root,
 [data-section] { --tint: var(--c-accent); }
 [data-section="habits"], .tint-habits { --tint: var(--c-habits); }
@@ -107,18 +104,16 @@
 [data-section="astro"], .tint-astro { --tint: var(--c-astro); }
 .tint-accent, .tint-meta { --tint: var(--c-accent); }
 
-/* Cross-fading --tint restyles the whole tree every frame, so only do it where there's headroom. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   :root,
   [data-section] {
-    transition: --tint 700ms var(--ease-out-expo);
+    transition: --tint 350ms var(--ease-out-expo);
   }
 }
 
-/* Derived tint shades, recomputed wherever --tint changes. */
 * {
-  --tint-soft: color-mix(in oklab, var(--tint) 17%, transparent);
-  --tint-ink: color-mix(in oklab, var(--tint) 72%, var(--foreground));
+  --tint-soft: color-mix(in oklab, var(--tint) 24%, var(--surface));
+  --tint-ink: var(--foreground);
 }
 
 @theme inline {
@@ -145,12 +140,11 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --ease-out-expo: var(--ease-out-expo);
-  /* Generous, soft radii. */
-  --radius-md: 0.625rem;
-  --radius-lg: 0.875rem;
-  --radius-xl: 1.125rem;
-  --radius-2xl: 1.375rem;
-  --radius-3xl: 1.875rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.25rem;
   --shadow-soft: var(--shadow-soft);
   --shadow-lift: var(--shadow-lift);
 }
@@ -166,166 +160,70 @@
   }
   body {
     background: var(--background);
+    background-image: radial-gradient(color-mix(in oklab, var(--foreground) 12%, transparent) 1px, transparent 1px);
+    background-size: 24px 24px;
     color: var(--foreground);
-    /* Geist has no Devanagari: Hindi falls through to each platform's own Devanagari font. */
     font-family: var(--font-sans), "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", "Mangal", system-ui, sans-serif;
     font-feature-settings: "ss01", "cv11";
   }
-  /* Paper grain. Skipped on touch devices: a blended full-screen layer repaints on every scroll frame there. */
-  body::before {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    opacity: 0.035;
-    content: "";
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
-    mix-blend-mode: overlay;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    body::before { display: block; }
-  }
   ::selection {
-    background: color-mix(in oklab, var(--tint) 30%, transparent);
-    color: var(--foreground);
+    background: var(--tint);
+    color: var(--on-tint);
   }
   :focus-visible {
-    outline: 2px solid color-mix(in oklab, var(--tint) 70%, transparent);
+    outline: 2px solid var(--foreground);
     outline-offset: 2px;
   }
 }
 
-/* Ambient light: two slow, blurred washes in the section tint behind everything. */
-.aurora {
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  overflow: hidden;
-  pointer-events: none;
-}
-.aurora::before,
-.aurora::after {
-  position: absolute;
-  content: "";
-  border-radius: 9999px;
-  will-change: transform;
-}
-.aurora::before {
-  top: -18rem;
-  left: -12rem;
-  width: 44rem;
-  height: 44rem;
-  background: radial-gradient(circle, color-mix(in oklab, var(--tint) 30%, transparent), transparent 65%);
-  animation: drift-a 26s ease-in-out infinite alternate;
-}
-.aurora::after {
-  top: -10rem;
-  right: -16rem;
-  width: 40rem;
-  height: 40rem;
-  background: radial-gradient(circle, color-mix(in oklab, var(--c-accent) 18%, transparent), transparent 65%);
-  animation: drift-b 32s ease-in-out infinite alternate;
-}
-.dark .aurora::before,
-.brown .aurora::before { opacity: 0.55; }
-.dark .aurora::after,
-.brown .aurora::after { opacity: 0.45; }
-/* Static on phones and tablets: no endless animation under the content while scrolling. */
-@media (hover: none), (max-width: 767px) {
-  .aurora::before,
-  .aurora::after {
-    width: 28rem;
-    height: 28rem;
-    animation: none;
-    will-change: auto;
-  }
-}
-@keyframes drift-a {
-  to { transform: translate3d(8rem, 4rem, 0) scale(1.1); }
-}
-@keyframes drift-b {
-  to { transform: translate3d(-6rem, 6rem, 0) scale(0.92); }
-}
-
-/* Cards: borderless surfaces that float on the page. */
+/* Neo-Brutalist cards: crisp 2px ink borders + hard offset shadows, zero blur. */
 .bg-surface {
-  border-color: transparent;
+  border: 2px solid var(--border);
   box-shadow: var(--shadow-soft);
-  transition: background-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
 
 @media (hover: hover) {
-  .bg-surface:hover { box-shadow: var(--shadow-lift); }
-}
-/* Big blurred shadows on dozens of cards are what makes long pages stutter on phones. */
-@media (max-width: 767px) {
-  .bg-surface {
-    box-shadow: inset 0 1px 0 var(--highlight), 0 1px 3px rgb(0 0 0 / 0.08);
-    transition: none;
-  }
-}
-
-/*
- * Frosted glass for floating chrome (dock, header, sheets). Live backdrop blur over a scrolling page is the
- * costliest effect on phones, so they get a near-solid fill; blur is added from the md breakpoint up.
- */
-@utility glass {
-  background: color-mix(in oklab, var(--surface) 94%, transparent);
-  box-shadow: inset 0 1px 0 var(--highlight), 0 4px 16px -6px rgb(0 0 0 / 0.25);
-  @media (min-width: 768px) {
-    background: color-mix(in oklab, var(--surface) 72%, transparent);
-    backdrop-filter: blur(24px) saturate(1.6);
-    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  .bg-surface:hover {
     box-shadow: var(--shadow-lift);
   }
 }
 
-/* A soft wash of the current tint in a card's corner. */
-@utility tint-glow {
-  background-image:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--tint) 20%, transparent), transparent 60%),
-    radial-gradient(90% 70% at 0% 100%, color-mix(in oklab, var(--tint) 9%, transparent), transparent 60%);
+/* Floating chrome (nav, drawers, dialogs): crisp opaque blocks with thick borders & hard shadows. */
+@utility glass {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  box-shadow: var(--shadow-lift);
 }
 
-/* Icon in a soft tinted squircle. */
+/* Bold tint wash without soft blur. */
+@utility tint-glow {
+  background-image: linear-gradient(135deg, color-mix(in oklab, var(--tint) 20%, transparent) 0%, transparent 58%);
+}
+
+/* Icon in a bold bordered pop badge. */
 @utility icon-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border-radius: 0.875rem;
-  background: var(--tint-soft);
-  color: var(--tint-ink);
+  border-radius: 0.75rem;
+  border: 2px solid var(--border);
+  background: var(--tint);
+  color: var(--on-tint);
+  box-shadow: 2px 2px 0 0 var(--shadow-color);
 }
 
-/* Gradient fill in the tint, for progress bars and meters. */
+/* Solid punchy tint fill for progress bars. */
 @utility bg-tint-gradient {
-  background-image: linear-gradient(90deg, color-mix(in oklab, var(--tint) 70%, var(--surface)), var(--tint));
+  background-color: var(--tint);
 }
 
-/* Light sweep across a bar (used on the XP bar). */
 @utility sheen {
   position: relative;
   overflow: hidden;
-  &::after {
-    position: absolute;
-    inset: 0;
-    content: "";
-    background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
-    transform: translateX(-100%);
-    animation: sheen 3.2s ease-in-out 1.6s infinite;
-    @media (hover: none) {
-      animation: none;
-    }
-  }
-}
-@keyframes sheen {
-  60%,
-  100% { transform: translateX(100%); }
 }
 
-/* Devanagari letters join; editorial letter-spacing would break them apart. */
 :lang(hi) [class*="tracking-"],
 [class*="tracking-"]:lang(hi) {
   letter-spacing: normal !important;
@@ -335,16 +233,14 @@
   font-size: 12px;
 }
 
-/* Tabular numbers for stats */
 @utility tabular {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 
-/* Over-budget state: 45° hatch in warm terracotta (paired with an "over" label). */
 .hatch {
-  background: repeating-linear-gradient(45deg, var(--c-fitness) 0 2px, transparent 2px 5px);
+  background: repeating-linear-gradient(45deg, var(--c-fitness) 0 3px, transparent 3px 6px);
 }
 
 /* ---------- Note editor typography ---------- */
@@ -357,19 +253,19 @@
 }
 .prose-note h1 {
   font-size: 1.875rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.02em;
   margin-top: 1.4em;
 }
 .prose-note h2 {
   font-size: 1.375rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.015em;
   margin-top: 1.3em;
 }
 .prose-note h3 {
   font-size: 1.125rem;
-  font-weight: 600;
+  font-weight: 700;
   margin-top: 1.2em;
 }
 .prose-note ul {
@@ -384,7 +280,7 @@
   margin-top: 0.25em;
 }
 .prose-note blockquote {
-  border-left: 2px solid var(--tint);
+  border-left: 3px solid var(--border);
   padding-left: 1em;
   color: var(--muted);
 }
@@ -392,21 +288,24 @@
   font-family: var(--font-mono), monospace;
   font-size: 0.875em;
   background: var(--subtle);
+  border: 1px solid var(--border);
   border-radius: 0.375rem;
   padding: 0.1em 0.35em;
 }
 .prose-note pre {
   background: var(--subtle);
-  border-radius: 1rem;
+  border: 2px solid var(--border);
+  border-radius: 0.75rem;
   padding: 1em 1.25em;
   overflow-x: auto;
 }
 .prose-note pre code {
   background: none;
+  border: none;
   padding: 0;
 }
 .prose-note hr {
-  border-color: var(--hairline);
+  border-color: var(--border);
   margin: 2em 0;
 }
 .prose-note a {
@@ -421,7 +320,7 @@
   pointer-events: none;
 }
 
-/* ---------- Theme switch: circular reveal (View Transitions API) ---------- */
+/* ---------- Theme switch ---------- */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -439,10 +338,9 @@
 @keyframes palette-in {
   from {
     opacity: 0;
-    transform: translateY(-8px) scale(0.97);
+    transform: translate3d(0, -8px, 0) scale(0.97);
   }
 }
-
 @keyframes fade-out {
   to {
     opacity: 0;
@@ -451,31 +349,46 @@
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(0.98);
+    transform: translate3d(0, 14px, 0) scale(0.98);
   }
 }
 @keyframes dialog-out {
   to {
     opacity: 0;
-    transform: translateY(8px) scale(0.98);
+    transform: translate3d(0, 8px, 0) scale(0.98);
   }
 }
 @keyframes sheet-in {
   from {
-    transform: translateY(100%);
+    transform: translate3d(0, 100%, 0);
   }
 }
 @keyframes cell-in {
   from {
     opacity: 0;
-    transform: scale(0.4);
+    transform: scale3d(0.4, 0.4, 1);
   }
 }
 
-/* Thin, quiet scrollbars */
+button,
+a,
+[role="button"],
+input,
+select,
+textarea,
+summary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--hairline) transparent;
+  scrollbar-color: var(--border) transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

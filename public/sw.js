@@ -1,5 +1,5 @@
 // Track service worker: offline caching, push notifications, and opening the app where they point.
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `track-static-${VERSION}`;
 const PAGE_CACHE = `track-pages-${VERSION}`;
 
@@ -32,14 +32,17 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  // Hashed build assets and icons never change for a given URL: cache first.
+  // Hashed build assets (marked immutable in production) and icons never change for a given URL: cache first.
   if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
     event.respondWith(
       caches.open(STATIC_CACHE).then(async (cache) => {
         const hit = await cache.match(request);
         if (hit) return hit;
         const res = await fetch(request);
-        if (res.ok) cache.put(request, res.clone());
+        const cc = res.headers.get("cache-control") || "";
+        if (res.ok && (url.pathname.startsWith("/icons/") || cc.includes("immutable"))) {
+          cache.put(request, res.clone());
+        }
         return res;
       }),
     );

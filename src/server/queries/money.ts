@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, ilike, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { markProgressChanged } from "@/server/progress-changed";
 import {
@@ -42,27 +42,38 @@ const DEFAULT_CATEGORIES = [
   ["Other income", "income", "circle-dashed"],
 ] as const;
 
+type MoneyTable =
+  | typeof categories
+  | typeof accounts
+  | typeof recurringRules
+  | typeof transactions
+  | typeof budgets
+  | typeof savingsGoals;
+
+const scopeOf = (t: MoneyTable, userId: string, workspaceId: string | null) =>
+  workspaceId ? eq(t.workspaceId, workspaceId) : and(eq(t.userId, userId), isNull(t.workspaceId));
+
 /** First visit: default categories and a Cash account. Safe to call on every request. */
-export async function ensureMoneySetup(userId: string) {
-  const [{ n }] = await db.select({ n: count() }).from(categories).where(eq(categories.userId, userId));
+export async function ensureMoneySetup(userId: string, workspaceId: string | null = null) {
+  const [{ n }] = await db.select({ n: count() }).from(categories).where(scopeOf(categories, userId, workspaceId));
   if (n > 0) return;
   await db.transaction(async (tx) => {
-    const [{ again }] = await tx.select({ again: count() }).from(categories).where(eq(categories.userId, userId));
+    const [{ again }] = await tx.select({ again: count() }).from(categories).where(scopeOf(categories, userId, workspaceId));
     if (again > 0) return;
     await tx.insert(categories).values(
-      DEFAULT_CATEGORIES.map(([name, kind, icon], position) => ({ userId, name, kind, icon, position })),
+      DEFAULT_CATEGORIES.map(([name, kind, icon], position) => ({ userId, workspaceId, name, kind, icon, position })),
     );
-    const [{ a }] = await tx.select({ a: count() }).from(accounts).where(eq(accounts.userId, userId));
-    if (a === 0) await tx.insert(accounts).values({ userId, name: "Cash", type: "cash" });
+    const [{ a }] = await tx.select({ a: count() }).from(accounts).where(scopeOf(accounts, userId, workspaceId));
+    if (a === 0) await tx.insert(accounts).values({ userId, workspaceId, name: "Cash", type: "cash" });
   });
 }
 
 /** Turns due recurring rules into real transactions (idempotent). */
-export async function materializeRecurring(userId: string, today: Day) {
+export async function materializeRecurring(userId: string, today: Day, workspaceId: string | null = null) {
   const due = await db
     .select()
     .from(recurringRules)
-    .where(and(eq(recurringRules.userId, userId), eq(recurringRules.active, true), lte(recurringRules.nextDate, today)));
+    .where(and(scopeOf(recurringRules, userId, workspaceId), eq(recurringRules.active, true), lte(recurringRules.nextDate, today)));
   if (!due.length) return;
 
   await db.transaction(async (tx) => {
@@ -75,7 +86,8 @@ export async function materializeRecurring(userId: string, today: Day) {
           .insert(transactions)
           .values(
             dates.map((date) => ({
-              userId,
+              userId: rule.userId,
+              workspaceId: rule.workspaceId,
               type: rule.type,
               amount: rule.amount,
               accountId: rule.accountId,
@@ -88,7 +100,10 @@ export async function materializeRecurring(userId: string, today: Day) {
           )
           .onConflictDoNothing();
       }
-      await tx.update(recurringRules).set({ nextDate: next }).where(and(eq(recurringRules.id, rule.id), eq(recurringRules.userId, userId)));
+      await tx
+        .update(recurringRules)
+        .set({ nextDate: next })
+        .where(and(eq(recurringRules.id, rule.id), workspaceId ? eq(recurringRules.workspaceId, workspaceId) : eq(recurringRules.userId, userId)));
     }
     // Made during a page load, not a server action: new spending can change budget XP.
     if (created) await markProgressChanged(userId, tx);
@@ -96,32 +111,32 @@ export async function materializeRecurring(userId: string, today: Day) {
 }
 
 /** Setup + recurring catch-up; call at the top of every money page. */
-export async function prepareMoney(userId: string, today: Day) {
-  await ensureMoneySetup(userId);
-  await materializeRecurring(userId, today);
+export async function prepareMoney(userId: string, today: Day, workspaceId: string | null = null) {
+  await ensureMoneySetup(userId, workspaceId);
+  await materializeRecurring(userId, today, workspaceId);
 }
 
-export async function listCategories(userId: string) {
+export async function listCategories(userId: string, workspaceId: string | null = null) {
   return db
     .select()
     .from(categories)
-    .where(and(eq(categories.userId, userId), isNull(categories.archivedAt)))
+    .where(and(scopeOf(categories, userId, workspaceId), isNull(categories.archivedAt)))
     .orderBy(asc(categories.position));
 }
 
 /** Accounts with live balances. Archived accounts still count toward net worth. */
-export async function listAccounts(userId: string) {
+export async function listAccounts(userId: string, workspaceId: string | null = null) {
   const [rows, sums, incoming] = await Promise.all([
-    db.select().from(accounts).where(eq(accounts.userId, userId)).orderBy(asc(accounts.position), asc(accounts.createdAt)),
+    db.select().from(accounts).where(scopeOf(accounts, userId, workspaceId)).orderBy(asc(accounts.position), asc(accounts.createdAt)),
     db
       .select({ accountId: transactions.accountId, type: transactions.type, total: sql<number>`sum(${transactions.amount})` })
       .from(transactions)
-      .where(eq(transactions.userId, userId))
+      .where(scopeOf(transactions, userId, workspaceId))
       .groupBy(transactions.accountId, transactions.type),
     db
       .select({ accountId: transactions.toAccountId, total: sql<number>`sum(${transactions.amount})` })
       .from(transactions)
-      .where(and(eq(transactions.userId, userId), eq(transactions.type, "transfer")))
+      .where(and(scopeOf(transactions, userId, workspaceId), eq(transactions.type, "transfer")))
       .groupBy(transactions.toAccountId),
   ]);
 
@@ -136,7 +151,7 @@ export async function listAccounts(userId: string) {
 }
 
 /** Income and expense per month, oldest first, zero-filled. */
-export async function monthlyTotals(userId: string, fromMonth: MonthKey, toMonth: MonthKey) {
+export async function monthlyTotals(userId: string, fromMonth: MonthKey, toMonth: MonthKey, workspaceId: string | null = null) {
   const rows = await db
     .select({
       month: sql<string>`substr(${transactions.date}, 1, 7)`,
@@ -146,7 +161,7 @@ export async function monthlyTotals(userId: string, fromMonth: MonthKey, toMonth
     .from(transactions)
     .where(
       and(
-        eq(transactions.userId, userId),
+        scopeOf(transactions, userId, workspaceId),
         gte(transactions.date, `${fromMonth}-01`),
         lte(transactions.date, monthRange(toMonth).last),
       ),
@@ -162,11 +177,17 @@ export async function monthlyTotals(userId: string, fromMonth: MonthKey, toMonth
 }
 
 /** Net worth at the end of each month, derived backwards from today's balance. */
-export async function netWorthSeries(userId: string, currentNetWorth: number, fromMonth: MonthKey, toMonth: MonthKey) {
+export async function netWorthSeries(
+  userId: string,
+  currentNetWorth: number,
+  fromMonth: MonthKey,
+  toMonth: MonthKey,
+  workspaceId: string | null = null,
+) {
   const rows = await db
     .select({ month: sql<string>`substr(${transactions.date}, 1, 7)`, type: transactions.type, total: sql<number>`sum(${transactions.amount})` })
     .from(transactions)
-    .where(and(eq(transactions.userId, userId), gte(transactions.date, `${addMonths(fromMonth, 1)}-01`)))
+    .where(and(scopeOf(transactions, userId, workspaceId), gte(transactions.date, `${addMonths(fromMonth, 1)}-01`)))
     .groupBy(sql`1`, transactions.type);
 
   const effectAfter = (m: MonthKey) =>
@@ -181,36 +202,41 @@ export async function netWorthSeries(userId: string, currentNetWorth: number, fr
   return out;
 }
 
-export async function categorySpend(userId: string, month: MonthKey, kind: "expense" | "income" = "expense") {
+export async function categorySpend(
+  userId: string,
+  month: MonthKey,
+  kind: "expense" | "income" = "expense",
+  workspaceId: string | null = null,
+) {
   const { first, last } = monthRange(month);
   const rows = await db
     .select({ categoryId: transactions.categoryId, total: sql<number>`sum(${transactions.amount})` })
     .from(transactions)
     .where(
-      and(eq(transactions.userId, userId), eq(transactions.type, kind), gte(transactions.date, first), lte(transactions.date, last)),
+      and(scopeOf(transactions, userId, workspaceId), eq(transactions.type, kind), gte(transactions.date, first), lte(transactions.date, last)),
     )
     .groupBy(transactions.categoryId);
   return rows.map((r) => ({ categoryId: r.categoryId, total: Number(r.total) }));
 }
 
 /** Expense per day of a month (for cumulative pace charts). */
-export async function dailyExpenses(userId: string, month: MonthKey) {
+export async function dailyExpenses(userId: string, month: MonthKey, workspaceId: string | null = null) {
   const { first, last } = monthRange(month);
   const rows = await db
     .select({ date: transactions.date, total: sql<number>`sum(${transactions.amount})` })
     .from(transactions)
     .where(
-      and(eq(transactions.userId, userId), eq(transactions.type, "expense"), gte(transactions.date, first), lte(transactions.date, last)),
+      and(scopeOf(transactions, userId, workspaceId), eq(transactions.type, "expense"), gte(transactions.date, first), lte(transactions.date, last)),
     )
     .groupBy(transactions.date);
   return new Map(rows.map((r) => [r.date, Number(r.total)]));
 }
 
-export async function spentOn(userId: string, day: Day) {
+export async function spentOn(userId: string, day: Day, workspaceId: string | null = null) {
   const [row] = await db
     .select({ total: sql<number>`coalesce(sum(${transactions.amount}), 0)` })
     .from(transactions)
-    .where(and(eq(transactions.userId, userId), eq(transactions.type, "expense"), eq(transactions.date, day)));
+    .where(and(scopeOf(transactions, userId, workspaceId), eq(transactions.type, "expense"), eq(transactions.date, day)));
   return Number(row.total);
 }
 
@@ -224,8 +250,8 @@ export type TxnFilter = {
   oldestFirst?: boolean;
 };
 
-export async function listTransactions(userId: string, f: TxnFilter = {}) {
-  const conds = [eq(transactions.userId, userId)];
+export async function listTransactions(userId: string, f: TxnFilter = {}, workspaceId: string | null = null) {
+  const conds = [scopeOf(transactions, userId, workspaceId)];
   if (f.month) {
     const { first, last } = monthRange(f.month);
     conds.push(gte(transactions.date, first), lte(transactions.date, last));
@@ -256,26 +282,33 @@ export async function listTransactions(userId: string, f: TxnFilter = {}) {
     .limit(f.limit ?? 500);
 }
 
-export async function listRecurring(userId: string) {
+export async function listRecurring(userId: string, workspaceId: string | null = null) {
   return db
     .select()
     .from(recurringRules)
-    .where(eq(recurringRules.userId, userId))
+    .where(scopeOf(recurringRules, userId, workspaceId))
     .orderBy(desc(recurringRules.active), asc(recurringRules.nextDate));
 }
 
-export async function listBudgets(userId: string) {
-  return db.select().from(budgets).where(eq(budgets.userId, userId));
+export async function listBudgets(userId: string, workspaceId: string | null = null) {
+  return db.select().from(budgets).where(scopeOf(budgets, userId, workspaceId));
 }
 
-export async function listGoals(userId: string) {
-  const [goals, contributions] = await Promise.all([
-    db.select().from(savingsGoals).where(eq(savingsGoals.userId, userId)).orderBy(asc(savingsGoals.createdAt)),
-    db
-      .select({ goalId: goalContributions.goalId, amount: goalContributions.amount, date: goalContributions.date })
-      .from(goalContributions)
-      .where(eq(goalContributions.userId, userId)),
-  ]);
+export async function listGoals(userId: string, workspaceId: string | null = null) {
+  const goals = await db
+    .select()
+    .from(savingsGoals)
+    .where(scopeOf(savingsGoals, userId, workspaceId))
+    .orderBy(asc(savingsGoals.createdAt));
+
+  if (!goals.length) return [];
+
+  const goalIds = goals.map((g) => g.id);
+  const contributions = await db
+    .select({ goalId: goalContributions.goalId, amount: goalContributions.amount, date: goalContributions.date })
+    .from(goalContributions)
+    .where(inArray(goalContributions.goalId, goalIds));
+
   return goals.map((g) => {
     const mine = contributions.filter((c) => c.goalId === g.id);
     return { ...g, saved: mine.reduce((s, c) => s + c.amount, 0), contributions: mine };

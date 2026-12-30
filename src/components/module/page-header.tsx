@@ -9,23 +9,19 @@ export function PageHeader({
   title: string;
   description?: string;
   actions?: React.ReactNode;
-  /** Kept for callers that translate the title; no longer shown. */
   navLabel?: string;
 }) {
   return (
-    <Reveal className="relative mb-8 flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-[2rem] bg-surface px-6 py-7 shadow-soft md:mb-10 md:px-9 md:py-10">
-      <span aria-hidden className="tint-glow pointer-events-none absolute inset-0" />
-      <span aria-hidden className="pointer-events-none absolute -right-14 -bottom-28 size-64 rounded-full border-[26px] border-tint/[0.08]" />
-      <span aria-hidden className="pointer-events-none absolute right-10 -bottom-16 size-32 rounded-full border-[14px] border-tint/[0.06]" />
+    <Reveal className="relative mb-6 flex flex-wrap items-end justify-between gap-4 overflow-hidden rounded-2xl border-2 border-border bg-tint-soft px-6 py-6 shadow-[5px_5px_0_0_var(--shadow-color)] md:mb-8 md:px-8 md:py-8">
       <div className="relative min-w-0">
         <SectionIcon />
-        <h1 className="text-[2.25rem] leading-[1.05] font-semibold tracking-tight md:text-[3.25rem]">
+        <h1 className="text-[2.1rem] leading-[1.04] font-black tracking-tight md:text-[3rem]">
           {title}
           <span className="text-tint">.</span>
         </h1>
-        {description && <p className="mt-2 text-[15px] text-muted">{description}</p>}
+        {description && <p className="mt-2 max-w-xl text-[14.5px] font-medium text-foreground/80 md:text-[15px]">{description}</p>}
       </div>
-      {actions && <div className="relative">{actions}</div>}
+      {actions && <div className="relative flex flex-wrap items-center gap-2">{actions}</div>}
     </Reveal>
   );
 }

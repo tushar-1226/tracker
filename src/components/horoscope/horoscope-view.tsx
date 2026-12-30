@@ -268,7 +268,9 @@ export function HoroscopeView({ h, today, extra }: { h: View; today: string; ext
 
       {/* Birth chart */}
       <SectionTitle>{t.birthChart}</SectionTitle>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_1fr]">
+      {/* Columns are minmax(0, …) so the planets table (min-width 560px) scrolls inside its card; an auto column
+          would grow to fit it and push the whole page wider than a phone screen. */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <Card className="flex flex-col items-center gap-4 p-6">
           <Segmented
             value={chart}

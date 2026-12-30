@@ -23,12 +23,16 @@ import { WeekCompare } from "@/components/progress/week-compare";
 import { TodaySkyCard } from "@/components/horoscope/today-sky-card";
 import { getHoroscope } from "@/server/horoscope";
 import { getPeriodSummaries } from "@/server/summary";
+import { resolveActiveWorkspaceId } from "@/server/workspaces";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
-  const today = await getToday();
+  const [today, workspaceId] = await Promise.all([
+    getToday(),
+    resolveActiveWorkspaceId(user.id, user.activeWorkspaceId),
+  ]);
   const weekStartsOn = user.settings.weekStartsOn ?? 1;
   const weekStart = startOfWeek(today, weekStartsOn);
 
@@ -37,7 +41,7 @@ export default async function DashboardPage() {
   const progressSnapshot = getProgress();
   const [snapshot, spentToday, [thisWeek, lastWeek]] = await Promise.all([
     progressSnapshot,
-    spentOn(user.id, today),
+    spentOn(user.id, today, workspaceId),
     getPeriodSummaries(
       user.id,
       user.settings,
@@ -46,6 +50,7 @@ export default async function DashboardPage() {
         [addDays(weekStart, -7), addDays(weekStart, -1)],
       ],
       progressSnapshot.then((p) => p.summaryHistory),
+      workspaceId,
     ),
   ]);
   const { habits, workouts, sessions, bookData: library } = snapshot.summaryHistory;
@@ -69,30 +74,29 @@ export default async function DashboardPage() {
 
   return (
     <>
-      <Stagger className="grid grid-cols-2 gap-3 md:grid-cols-6 md:gap-4">
+      <Stagger className="grid grid-cols-2 gap-3.5 md:grid-cols-6 md:gap-4">
         <StaggerItem className="col-span-2 md:col-span-4">
-          <Card className="relative h-full overflow-hidden p-7 md:p-9">
-            <span aria-hidden className="tint-glow pointer-events-none absolute inset-0" />
-            <span aria-hidden className="pointer-events-none absolute -right-16 -bottom-28 size-72 rounded-full border-[28px] border-tint/[0.07]" />
-            <span aria-hidden className="pointer-events-none absolute -right-2 -bottom-14 size-40 rounded-full border-[16px] border-tint/[0.06]" />
-            <div className="relative flex h-full flex-col justify-between gap-12">
+          <Card className="relative h-full overflow-hidden bg-tint-soft p-6 shadow-[5px_5px_0_0_var(--shadow-color)] md:p-8">
+            <div className="relative flex h-full flex-col justify-between gap-10">
               <Greeting name={user.name} />
-              <div className="space-y-3">
-                <div className="flex items-end justify-between gap-4">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-4">
                   <div>
-                    <CardLabel>Level</CardLabel>
-                    <p className="tabular mt-1 text-6xl leading-none font-medium md:text-7xl">
+                    <span className="inline-flex items-center rounded-lg border-2 border-border bg-tint px-2.5 py-0.5 text-[11px] font-black tracking-wider text-on-tint uppercase shadow-[2px_2px_0_0_var(--shadow-color)]">
+                      Level
+                    </span>
+                    <p className="tabular mt-2 text-6xl leading-none font-black md:text-7xl">
                       <NumberTicker value={level} />
                     </p>
                   </div>
                   <div className="text-right">
                     <CardLabel>Total XP</CardLabel>
-                    <NumberTicker value={user.xp} className="tabular mt-1 block text-2xl" />
+                    <NumberTicker value={user.xp} className="tabular mt-1 block text-2xl font-black" />
                     <RecentAchievements items={unlocked.map(({ key, tier }) => ({ key, tier }))} />
                   </div>
                 </div>
                 <XpBar value={progress} />
-                <div className="flex justify-between text-xs text-muted">
+                <div className="flex justify-between text-xs font-bold text-foreground/75">
                   <span className="tabular">
                     {current} / {needed} XP
                   </span>
@@ -104,11 +108,11 @@ export default async function DashboardPage() {
         </StaggerItem>
 
         <StaggerItem className="col-span-2">
-          <Card className="flex h-full flex-col items-center justify-center gap-5 py-8">
-            <CardLabel>Life score today</CardLabel>
-            <Ring value={lifeScore / 100} size={168}>
-              <NumberTicker value={lifeScore} className="tabular text-5xl font-medium" />
-              <span className="text-xs text-muted">/ 100</span>
+          <Card className="relative flex h-full flex-col items-center justify-center gap-5 overflow-hidden py-7 shadow-[5px_5px_0_0_var(--shadow-color)]">
+            <CardLabel className="relative">Life score today</CardLabel>
+            <Ring value={lifeScore / 100} size={160}>
+              <NumberTicker value={lifeScore} className="tabular text-5xl font-black" />
+              <span className="text-xs font-bold text-muted">/ 100</span>
             </Ring>
             <LifeBreakdown parts={snapshot.life.parts} />
           </Card>

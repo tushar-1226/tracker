@@ -212,9 +212,10 @@ export function parseExportFile(input: unknown): ExportFile {
   if (problems.length) fail(problems);
 
   // References: a foreign key must point at a row in this file (or be empty).
-  const ids = (table: string, key: string) => new Set(tables[table].map((r) => r[key]).filter((v) => v != null));
+  const ids = (table: string, key: string) => new Set((tables[table] ?? []).map((r) => r[key]).filter((v) => v != null));
   for (const { name, refs } of RULES) {
     for (const [key, target, targetKey] of refs) {
+      if (!(target in tables)) continue;
       const known = ids(target, targetKey);
       tables[name].forEach((r, i) => {
         if (r[key] != null && !known.has(r[key])) problems.push(`${where([name, i, key])}: "${String(r[key])}" isn’t among this file’s ${target}`);

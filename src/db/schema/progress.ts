@@ -1,6 +1,7 @@
 import { doublePrecision, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import type { GoalMetric } from "@/lib/progress/goals";
 import { users } from "./users";
+import { workspaces } from "./workspaces";
 
 const id = () =>
   text("id")
@@ -30,6 +31,7 @@ export const achievementsUnlocked = pgTable(
 export const goals = pgTable("goals", {
   id: id(),
   userId: owner(),
+  workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   metric: jsonb("metric").$type<GoalMetric>().notNull(),
   target: doublePrecision("target").notNull(),

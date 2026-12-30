@@ -1,12 +1,12 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { count, eq, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { invites, users, workspaceMembers } from "@/db/schema";
 import { createSession, deleteSession } from "@/lib/auth/session";
 import { clearLoginFailures, clientIp, loginBlockedUntil, recordLoginFailure, throttleKeys } from "@/server/login-throttle";
 import {
@@ -40,6 +40,7 @@ const isUniqueViolation = (e: unknown) =>
 const typed = (formData: FormData) => ({
   name: typeof formData.get("name") === "string" ? (formData.get("name") as string) : undefined,
   email: typeof formData.get("email") === "string" ? (formData.get("email") as string) : undefined,
+  invite: typeof formData.get("invite") === "string" ? (formData.get("invite") as string) : undefined,
 });
 
 export async function login(
@@ -72,7 +73,10 @@ export async function login(
   redirect("/");
 }
 
-/** Track is a personal app: signup is only allowed to create the first (owner) account. */
+/**
+ * First user becomes the owner (respecting OWNER_EMAIL in production).
+ * Subsequent users may sign up only with a valid, unexpired invite token.
+ */
 export async function signup(
   _state: AuthFormState,
   formData: FormData,
@@ -81,21 +85,58 @@ export async function signup(
   const parsed = signupSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errors: z.flattenError(parsed.error).fieldErrors, values };
 
-  const { name, email, password } = parsed.data;
-  const refusal = signupRefusal(email);
-  if (refusal) return { message: refusal, values };
+  const { name, email, password, invite: inviteToken } = parsed.data;
   try {
     const passwordHash = await bcrypt.hash(password, 12);
-    // The lock makes "no account yet? create one" atomic: two sign-ups at once can't both get in.
-    const userId = await db.transaction(async (tx) => {
+    // The lock makes "no account yet? create owner" and invite redemption atomic.
+    const result = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('track:signup'))`);
       const [{ n }] = await tx.select({ n: count() }).from(users);
-      if (n > 0) return null;
-      const [user] = await tx.insert(users).values({ name, email, passwordHash }).returning({ id: users.id });
-      return user.id;
+      if (n === 0) {
+        const refusal = signupRefusal(email);
+        if (refusal) return { error: refusal } as const;
+        const [user] = await tx.insert(users).values({ name, email, passwordHash, role: "owner" }).returning({ id: users.id });
+        return { userId: user.id } as const;
+      }
+
+      if (!inviteToken) {
+        return { error: "An account already exists. Log in or use an invite link." } as const;
+      }
+
+      const inv = await tx.query.invites.findFirst({
+        where: and(eq(invites.token, inviteToken), isNull(invites.acceptedAt), gt(invites.expiresAt, new Date())),
+      });
+      if (!inv) return { error: "This invite link is invalid or has expired." } as const;
+      if (inv.email && inv.email.toLowerCase() !== email) {
+        return { error: "This invite was issued for a different email address." } as const;
+      }
+
+      const [user] = await tx
+        .insert(users)
+        .values({
+          name,
+          email,
+          passwordHash,
+          role: "member",
+          activeWorkspaceId: inv.workspaceId ?? null,
+        })
+        .returning({ id: users.id });
+
+      await tx
+        .update(invites)
+        .set({ acceptedAt: new Date(), acceptedBy: user.id })
+        .where(eq(invites.id, inv.id));
+
+      if (inv.workspaceId) {
+        await tx
+          .insert(workspaceMembers)
+          .values({ workspaceId: inv.workspaceId, userId: user.id, role: inv.workspaceRole })
+          .onConflictDoNothing();
+      }
+      return { userId: user.id } as const;
     });
-    if (!userId) return { message: "An account already exists. Log in instead.", values };
-    await createSession(userId, 0);
+    if ("error" in result) return { message: result.error, values };
+    await createSession(result.userId, 0);
   } catch (e) {
     if (isUniqueViolation(e)) return { message: "An account with this email already exists. Log in instead.", values };
     console.error("signup failed:", e);
