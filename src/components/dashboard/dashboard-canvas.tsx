@@ -188,6 +188,7 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
   const [editingWidget, setEditingWidget] = useState<DashboardWidgetConfig | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [zoom, setZoom] = useState<0.75 | 1 | 1.25>(1);
+  const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const locked = useSyncExternalStore(subscribeLocked, readLocked, () => false);
 
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -342,6 +343,7 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
     if (window.innerWidth < 768) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    setActiveDragId(w.id);
     bringToFront(w.id);
     dragOp.current = {
       mode: "move",
@@ -360,6 +362,7 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
+    setActiveDragId(w.id);
     bringToFront(w.id);
     dragOp.current = {
       mode: "resize",
@@ -393,6 +396,7 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
     const op = dragOp.current;
     if (!op) return;
     dragOp.current = null;
+    setActiveDragId(null);
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {}
@@ -587,6 +591,7 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
                   SPAN_CLASS[w.span],
                   "relative flex flex-col overflow-hidden rounded-2xl border-2 border-border bg-surface shadow-[4px_4px_0_0_var(--shadow-color)]",
                   "md:absolute md:left-[var(--wx)] md:top-[var(--wy)] md:z-[var(--wz)] md:w-[var(--ww)] md:min-h-0 md:h-[var(--wh)]",
+                  activeDragId === w.id && "transition-none will-change-[left,top,width,height]",
                 )}
               >
                 {/* Draggable Window Titlebar (touch-none on md+ when unlocked for tablet finger drag) */}
@@ -594,6 +599,7 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
                   onPointerDown={(e) => startMove(e, w)}
                   onPointerMove={onPointerMove}
                   onPointerUp={onPointerUp}
+                  onPointerCancel={onPointerUp}
                   className={cn(
                     "flex shrink-0 items-center justify-between gap-2 border-b-2 border-border bg-tint-soft px-2.5 py-2",
                     !locked && "md:touch-none md:cursor-grab md:active:cursor-grabbing",
@@ -674,6 +680,7 @@ export function DashboardCanvas({ data }: { data: DashboardCanvasData }) {
                     onPointerDown={(e) => startResize(e, w)}
                     onPointerMove={onPointerMove}
                     onPointerUp={onPointerUp}
+                    onPointerCancel={onPointerUp}
                     title="Drag to resize"
                     className="hidden md:block md:touch-none md:absolute md:right-0 md:bottom-0 md:size-9 md:cursor-nwse-resize"
                   >

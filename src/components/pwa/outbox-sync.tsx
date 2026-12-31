@@ -4,6 +4,7 @@ import { CloudOff, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { dequeue, getOutbox, getServerOutbox, isOffline, subscribeOutbox } from "@/lib/offline/outbox";
+import { emitTrackNotification } from "./notification-toast";
 import { logReading } from "@/server/actions/books";
 import { logBodyMetric } from "@/server/actions/gym";
 import { setHabitValue } from "@/server/actions/habits";
@@ -66,7 +67,14 @@ export function OutboxSync() {
     } finally {
       running.current = false;
       setSyncing(false);
-      if (synced) router.refresh();
+      if (synced) {
+        emitTrackNotification({
+          title: "Synced offline logs",
+          body: `${synced} queued item${synced === 1 ? "" : "s"} saved.`,
+          tag: "outbox-sync",
+        });
+        router.refresh();
+      }
     }
   }, [router]);
 
@@ -76,8 +84,8 @@ export function OutboxSync() {
 
   if (online && !items.length) return null;
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center">
-      <span className="inline-flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-xs font-medium text-background shadow-lift">
+    <div role="status" className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-50 flex justify-center">
+      <span className="inline-flex items-center gap-2 rounded-2xl border-2 border-border bg-tint px-4 py-2 text-xs font-black text-on-tint shadow-[4px_4px_0_0_var(--shadow-color)]">
         {syncing ? <LoaderCircle className="size-3.5 animate-spin" /> : <CloudOff className="size-3.5" />}
         {syncing ? "Syncing…" : !online ? (items.length ? `Offline · ${items.length} waiting to sync` : "Offline") : `${items.length} waiting to sync`}
       </span>

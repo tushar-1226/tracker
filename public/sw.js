@@ -1,14 +1,16 @@
 // Track service worker: offline caching, push notifications, and opening the app where they point.
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC_CACHE = `track-static-${VERSION}`;
 const PAGE_CACHE = `track-pages-${VERSION}`;
 
 const OFFLINE_HTML = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Offline · track</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px system-ui,sans-serif;background:#f4f4f4;color:#0a0a0a;text-align:center;padding:24px}
-@media(prefers-color-scheme:dark){body{background:#0a0a0a;color:#fafafa}}p{color:#8a8a8a;max-width:28ch}button{margin-top:16px;border:0;border-radius:999px;padding:12px 24px;font:inherit;background:#0a0a0a;color:#fff}
-@media(prefers-color-scheme:dark){button{background:#fafafa;color:#0a0a0a}}</style>
-<div><h1>You’re offline.</h1><p>This page isn’t saved on your device yet. Pages you’ve opened before still work.</p><button onclick="location.reload()">Try again</button></div>`;
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px system-ui,sans-serif;background:#fcfaf2;background-image:radial-gradient(rgba(22,20,26,.14) 1px,transparent 1px);background-size:24px 24px;color:#16141a;text-align:center;padding:24px}
+@media(prefers-color-scheme:dark){body{background:#121318;background-image:radial-gradient(rgba(244,244,246,.14) 1px,transparent 1px);color:#f4f4f6}.card{background:#1b1d24;border-color:#f4f4f6;box-shadow:5px 5px 0 0 #000}button{border-color:#f4f4f6;box-shadow:3px 3px 0 0 #000}}
+.card{max-width:340px;background:#fff;border:2px solid #16141a;border-radius:18px;padding:24px;box-shadow:5px 5px 0 0 #16141a}
+p{opacity:.75;font-size:14px;line-height:1.5}
+button{margin-top:14px;border:2px solid #16141a;border-radius:12px;padding:11px 22px;font:700 14px system-ui,sans-serif;background:#7c3aed;color:#fff;box-shadow:3px 3px 0 0 #16141a;cursor:pointer}</style>
+<div class="card"><h1>You’re offline.</h1><p>This page isn’t saved on your device yet. Pages you’ve opened before still work.</p><button onclick="location.reload()">Try again</button></div>`;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
@@ -73,17 +75,28 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { title: "Track", body: event.data ? event.data.text() : "" };
   }
+  const payload = {
+    title: data.title || "Track",
+    body: data.body || "",
+    url: data.url || "/",
+    tag: data.tag,
+    habitId: data.habitId,
+  };
   event.waitUntil(
-    self.registration.showNotification(data.title || "Track", {
-      body: data.body,
-      icon: "/icons/192",
-      badge: "/icons/badge",
-      tag: data.tag,
-      renotify: Boolean(data.tag),
-      data: { url: data.url || "/", habitId: data.habitId },
-      // Action buttons show on Android/desktop; iOS ignores them and just opens the app.
-      actions: data.habitId ? [{ action: "done", title: "Mark done" }, { action: "open", title: "Open" }] : [],
-    }),
+    Promise.all([
+      self.registration.showNotification(payload.title, {
+        body: payload.body,
+        icon: "/icons/192",
+        badge: "/icons/badge",
+        tag: payload.tag,
+        renotify: Boolean(payload.tag),
+        data: { url: payload.url, habitId: payload.habitId },
+        actions: payload.habitId ? [{ action: "done", title: "Mark done" }, { action: "open", title: "Open" }] : [],
+      }),
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+        windows.forEach((w) => w.postMessage({ type: "track:notify", notification: payload }));
+      }),
+    ]),
   );
 });
 

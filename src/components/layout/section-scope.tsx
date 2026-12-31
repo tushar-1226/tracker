@@ -6,6 +6,7 @@ import { useEffect } from "react";
 export type Section = "home" | "habits" | "money" | "fitness" | "learning" | "reading" | "mind" | "astro" | "progress";
 
 const PREFIXES: [string, Section][] = [
+  ["/chatbot", "home"],
   ["/habits", "habits"],
   ["/money", "money"],
   ["/budget", "money"],

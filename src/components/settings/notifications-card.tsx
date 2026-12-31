@@ -2,6 +2,7 @@
 
 import { Bell, BellOff, Download, LoaderCircle, Share, Smartphone, SquarePlus } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { emitTrackNotification } from "@/components/pwa/notification-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { removeSubscription, saveSubscription, sendTestNotification } from "@/server/actions/notifications";
@@ -84,8 +85,14 @@ export function NotificationsCard({ deviceCount }: { deviceCount: number }) {
 
   const test = () =>
     startTransition(async () => {
+      emitTrackNotification({
+        title: "Notifications are on",
+        body: "This is how Track alerts appear in your active theme.",
+        url: "/settings",
+        tag: "test",
+      });
       const res = await sendTestNotification();
-      setMessage(res.error ?? (res.sent ? `Sent to ${res.sent} device${res.sent === 1 ? "" : "s"}.` : "No devices are subscribed yet."));
+      setMessage(res.error ?? (res.sent ? `Sent to ${res.sent} device${res.sent === 1 ? "" : "s"}.` : "Previewed in-app · turn on push for background alerts."));
     });
 
   return (
@@ -125,7 +132,7 @@ export function NotificationsCard({ deviceCount }: { deviceCount: number }) {
           </>
         )}
       </div>
-      {message && <p className="border-t pt-3 text-xs">{message}</p>}
+      {message && <p className="border-t-2 border-border/20 pt-3 text-xs font-bold">{message}</p>}
     </Card>
   );
 }

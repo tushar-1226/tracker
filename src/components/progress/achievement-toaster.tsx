@@ -33,7 +33,7 @@ export function AchievementToaster({ unlocks }: { unlocks: Unlock[] }) {
   return (
     <D.Root open={!!(current && def)} onOpenChange={(open) => !open && next()}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-[60] bg-background/70 md:backdrop-blur-md data-[state=open]:animate-[fade-in_200ms_ease-out]" />
+        <D.Overlay className="fixed inset-0 z-[60] bg-black/45 data-[state=open]:animate-[fade-in_200ms_ease-out]" />
         <D.Content
           aria-describedby={undefined}
           className="fixed inset-0 z-[61] flex items-center justify-center p-6 outline-none"
@@ -46,21 +46,25 @@ export function AchievementToaster({ unlocks }: { unlocks: Unlock[] }) {
                 initial={{ opacity: 0, scale: 0.92, y: 16 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.96, y: -8 }}
-                transition={{ type: "spring", stiffness: 300, damping: 26 }}
-                className="flex w-full max-w-sm flex-col items-center rounded-[2rem] bg-surface p-8 text-center shadow-lift"
+                transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                className="flex w-full max-w-sm flex-col overflow-hidden rounded-2xl border-2 border-border bg-surface text-center shadow-[6px_6px_0_0_var(--shadow-color)]"
               >
-                <p className="text-xs font-medium text-muted">Achievement unlocked</p>
-                <div className="my-7">
-                  <AchievementBadge module={def.module} tier={current.tier} size={120} draw />
+                <div className="border-b-2 border-border bg-tint-soft px-6 py-3">
+                  <p className="text-xs font-black tracking-wider text-foreground uppercase">Achievement unlocked</p>
                 </div>
-                <D.Title className="text-2xl font-semibold tracking-tight">{titleFor(def, current.tier)}</D.Title>
-                <p className="mt-2 text-sm text-muted">{def.describe(def.thresholds[current.tier])}</p>
-                <p className="mt-4 text-xs text-muted">
-                  {def.thresholds.length > 1 && `${TIER_NAMES[current.tier]} · `}+{TIER_XP[current.tier]} XP
-                </p>
-                <Button size="lg" className="mt-7 w-full" onClick={next} autoFocus>
-                  {queue.length > 1 ? `Next (${queue.length - 1} more)` : "Nice"}
-                </Button>
+                <div className="flex flex-col items-center p-7">
+                  <div className="mb-6">
+                    <AchievementBadge module={def.module} tier={current.tier} size={116} draw />
+                  </div>
+                  <D.Title className="text-2xl font-black tracking-tight">{titleFor(def, current.tier)}</D.Title>
+                  <p className="mt-2 text-sm font-medium text-muted">{def.describe(def.thresholds[current.tier])}</p>
+                  <p className="mt-4 inline-flex items-center rounded-lg border-2 border-border bg-subtle px-3 py-1 font-mono text-xs font-extrabold">
+                    {def.thresholds.length > 1 && `${TIER_NAMES[current.tier]} · `}+{TIER_XP[current.tier]} XP
+                  </p>
+                  <Button size="lg" className="mt-6 w-full" onClick={next} autoFocus>
+                    {queue.length > 1 ? `Next (${queue.length - 1} more)` : "Nice"}
+                  </Button>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>

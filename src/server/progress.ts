@@ -394,3 +394,10 @@ export async function listUnlocked(userId: string) {
     .from(achievementsUnlocked)
     .where(eq(achievementsUnlocked.userId, userId));
 }
+
+export async function listUnseenUnlocked(userId: string) {
+  return db
+    .select({ id: achievementsUnlocked.id, key: achievementsUnlocked.key, tier: achievementsUnlocked.tier, unlockedAt: achievementsUnlocked.unlockedAt, seenAt: achievementsUnlocked.seenAt })
+    .from(achievementsUnlocked)
+    .where(and(eq(achievementsUnlocked.userId, userId), isNull(achievementsUnlocked.seenAt)));
+}

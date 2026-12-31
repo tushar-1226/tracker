@@ -180,7 +180,7 @@
 .bg-surface {
   border: 2px solid var(--border);
   box-shadow: var(--shadow-soft);
-  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  transition: transform 120ms ease, background-color 120ms ease;
 }
 
 @media (hover: hover) {

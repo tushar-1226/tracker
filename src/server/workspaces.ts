@@ -1,5 +1,6 @@
 import "server-only";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { cache } from "react";
 import { db } from "@/db";
 import { invites, passwordResets, users, workspaceMembers, workspaces, type WorkspaceRole } from "@/db/schema";
 
@@ -11,49 +12,36 @@ export type WorkspaceSummary = {
   memberCount: number;
 };
 
-/** Returns all workspaces the user belongs to, along with their role and member count. */
-export async function getUserWorkspaces(userId: string): Promise<WorkspaceSummary[]> {
-  const memberships = await db
+/** Returns all workspaces the user belongs to, along with their role and member count in one query. */
+export const getUserWorkspaces = cache(async (userId: string): Promise<WorkspaceSummary[]> => {
+  return db
     .select({
       id: workspaces.id,
       name: workspaces.name,
       icon: workspaces.icon,
       role: workspaceMembers.role,
+      memberCount: sql<number>`(select count(*)::int from ${workspaceMembers} wm2 where wm2.workspace_id = ${workspaces.id})`,
     })
     .from(workspaceMembers)
     .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
     .where(eq(workspaceMembers.userId, userId));
-
-  if (!memberships.length) return [];
-
-  const allMembers = await db
-    .select({ workspaceId: workspaceMembers.workspaceId })
-    .from(workspaceMembers);
-
-  const counts = new Map<string, number>();
-  for (const m of allMembers) counts.set(m.workspaceId, (counts.get(m.workspaceId) ?? 0) + 1);
-
-  return memberships.map((m) => ({
-    ...m,
-    memberCount: counts.get(m.id) ?? 1,
-  }));
-}
+});
 
 /** Verifies that `userId` is a member of `workspaceId`, returning their role or null. */
-export async function getWorkspaceRole(userId: string, workspaceId: string): Promise<WorkspaceRole | null> {
+export const getWorkspaceRole = cache(async (userId: string, workspaceId: string): Promise<WorkspaceRole | null> => {
   const row = await db.query.workspaceMembers.findFirst({
     where: and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
     columns: { role: true },
   });
   return row?.role ?? null;
-}
+});
 
 /** Resolves the user's active workspace only if they are still a member of it; otherwise null (Personal). */
-export async function resolveActiveWorkspaceId(userId: string, activeWorkspaceId: string | null | undefined): Promise<string | null> {
+export const resolveActiveWorkspaceId = cache(async (userId: string, activeWorkspaceId: string | null | undefined): Promise<string | null> => {
   if (!activeWorkspaceId) return null;
   const role = await getWorkspaceRole(userId, activeWorkspaceId);
   return role ? activeWorkspaceId : null;
-}
+});
 
 /** Lists members and pending invites for a workspace (for Settings). */
 export async function getWorkspaceDetails(userId: string, workspaceId: string) {

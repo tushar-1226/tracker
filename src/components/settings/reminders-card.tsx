@@ -49,11 +49,11 @@ export function RemindersCard({
   const presets: ReminderKind[] = ["horoscope", "journal", "workout", "study", "reading", "spending", "summary", "habit", "custom"];
 
   return (
-    <Card className="p-0">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b p-6">
+    <Card className="overflow-hidden p-0">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-border bg-tint-soft p-6">
         <div>
           <CardLabel>Reminders</CardLabel>
-          <p className="mt-1 text-sm text-muted">Sent at your local time ({timeZone}). Skipped automatically when it’s already done.</p>
+          <p className="mt-1 text-sm font-medium text-muted">Sent at your local time ({timeZone}). Skipped automatically when it’s already done.</p>
         </div>
         <Button onClick={() => open()}>
           <Plus /> Add reminder
@@ -61,21 +61,21 @@ export function RemindersCard({
       </div>
 
       {reminders.length ? (
-        <ul className="divide-y">
+        <ul className="divide-y-2 divide-border/15">
           {reminders.map((r) => (
             <ReminderRow key={r.id} r={r} onEdit={() => open(r)} />
           ))}
         </ul>
       ) : (
         <div className="p-6">
-          <p className="text-sm text-muted">Quick start:</p>
+          <p className="text-sm font-bold text-muted">Quick start:</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {presets.map((k) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => open({ kind: k })}
-                className="h-10 rounded-full bg-subtle px-4 text-xs font-medium text-muted transition-colors hover:bg-foreground hover:text-background"
+                className="min-h-10 rounded-xl border-2 border-border bg-subtle px-4 text-xs font-extrabold text-foreground shadow-[2px_2px_0_0_var(--shadow-color)] active:translate-y-0.5"
               >
                 {KIND_LABEL[k]}
               </button>
@@ -111,14 +111,22 @@ function ReminderRow({ r, onEdit }: { r: ReminderView; onEdit: () => void }) {
         aria-checked={r.enabled}
         aria-label={`${r.enabled ? "Disable" : "Enable"} ${r.title}`}
         onClick={() => startTransition(() => setReminderEnabled(r.id, !r.enabled))}
-        className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", r.enabled ? "bg-tint" : "bg-subtle")}
+        className={cn(
+          "relative h-8 w-13 shrink-0 rounded-full border-2 border-border shadow-[2px_2px_0_0_var(--shadow-color)] transition-colors",
+          r.enabled ? "bg-tint" : "bg-subtle",
+        )}
       >
-        <span className={cn("absolute top-1 size-5 rounded-full shadow-sm transition-all duration-300 ease-out-expo", r.enabled ? "left-[calc(100%-1.5rem)] bg-background" : "left-1 bg-surface")} />
+        <span
+          className={cn(
+            "absolute top-0.5 size-5 rounded-full border-2 border-border bg-surface transition-all duration-200 ease-out-expo",
+            r.enabled ? "left-[calc(100%-1.5rem)]" : "left-0.5",
+          )}
+        />
       </button>
-      <button type="button" aria-label={`Edit ${r.title}`} onClick={onEdit} className="hidden size-10 items-center justify-center rounded-full hover:bg-subtle md:inline-flex">
+      <button type="button" aria-label={`Edit ${r.title}`} onClick={onEdit} className="hidden size-10 items-center justify-center rounded-xl border-2 border-border/35 bg-surface md:inline-flex">
         <Pencil className="size-4" />
       </button>
-      <button type="button" aria-label={`Delete ${r.title}`} onClick={() => startTransition(() => deleteReminder(r.id))} className="inline-flex size-10 items-center justify-center rounded-full hover:bg-subtle">
+      <button type="button" aria-label={`Delete ${r.title}`} onClick={() => startTransition(() => deleteReminder(r.id))} className="inline-flex size-10 items-center justify-center rounded-xl border-2 border-border/35 bg-surface">
         <Trash2 className="size-4" />
       </button>
     </li>

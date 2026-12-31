@@ -11,13 +11,14 @@ export function generateStaticParams() {
   return Object.keys(SIZES).map((size) => ({ size }));
 }
 
-/** App icons drawn in the editorial style: bold "T." on black. */
+/** App & notification icons drawn in Track's Neo-Brutalist Pop style ("t." on electric pop violet). */
 export async function GET(_req: Request, ctx: RouteContext<"/icons/[size]">) {
   const { size } = await ctx.params;
   const spec = SIZES[size];
   if (!spec) return new Response("Not found", { status: 404 });
   const { px, pad, badge } = spec;
   const font = px * (1 - pad * 2) * 0.62;
+  const border = Math.max(3, Math.round(px * 0.04));
   return new ImageResponse(
     (
       <div
@@ -27,14 +28,16 @@ export async function GET(_req: Request, ctx: RouteContext<"/icons/[size]">) {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: badge ? "transparent" : "#0a0a0a",
-          color: "#ffffff",
+          background: badge ? "transparent" : "#7c3aed",
+          border: badge ? "none" : `${border}px solid #16141a`,
+          borderRadius: badge ? 0 : Math.round(px * 0.22),
+          color: badge ? "#ffffff" : "#fcfaf2",
           fontSize: font,
-          fontWeight: 800,
-          letterSpacing: -font * 0.08,
+          fontWeight: 900,
+          letterSpacing: -font * 0.06,
         }}
       >
-        T<span style={{ color: badge ? "#ffffff" : "#8f8f8f" }}>.</span>
+        t<span style={{ color: badge ? "#ffffff" : "#fde047" }}>.</span>
       </div>
     ),
     { width: px, height: px },

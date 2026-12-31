@@ -155,7 +155,9 @@ export function SidebarRail({
   const onDragEnd = (e: React.PointerEvent) => {
     if (!dragRef.current) return;
     dragRef.current = null;
-    e.currentTarget.releasePointerCapture(e.pointerId);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
     if (dragPos) {
       savePos(dragPos);
       setDragPos(null);
@@ -199,6 +201,7 @@ export function SidebarRail({
           onPointerDown={onDragStart}
           onPointerMove={onDragMove}
           onPointerUp={onDragEnd}
+          onPointerCancel={onDragEnd}
           title="Drag sidebar anywhere on canvas"
           className={cn(
             "flex touch-none cursor-grab items-center gap-1.5 px-1 pt-0.5 active:cursor-grabbing",
