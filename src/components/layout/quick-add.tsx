@@ -3,6 +3,7 @@
 import { Dumbbell, GraduationCap, NotebookPen, Plus, Receipt, Scale, StickyNote, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { emitTrackNotification } from "@/components/pwa/notification-toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -45,7 +46,8 @@ export function QuickAdd({
       const queueWeight = () => {
         enqueue({ kind: "weight", fields });
         setWeight("");
-        setFeedback("Queued offline · will sync.");
+        setFeedback("Saved on device.");
+        emitTrackNotification({ title: "Weight saved on device", url: "/gym", tag: "quick-weight" });
         setTimeout(() => {
           setOpen(false);
           setFeedback(null);
@@ -60,6 +62,7 @@ export function QuickAdd({
         if ("message" in res && res.message) return setFeedback(res.message);
         setWeight("");
         setFeedback("Weight logged.");
+        emitTrackNotification({ title: "Weight logged", body: `${fields.weight} ${units}`, url: "/gym", tag: "quick-weight" });
         router.refresh();
         setTimeout(() => {
           setOpen(false);
@@ -81,7 +84,8 @@ export function QuickAdd({
       const queueTil = () => {
         enqueue({ kind: "til", text, skillId: null });
         setTil("");
-        setFeedback("Queued offline · will sync.");
+        setFeedback("Saved on device.");
+        emitTrackNotification({ title: "TIL saved on device", body: text, url: "/learning", tag: "quick-til" });
         setTimeout(() => {
           setOpen(false);
           setFeedback(null);
@@ -92,6 +96,7 @@ export function QuickAdd({
         await addTil(text, null);
         setTil("");
         setFeedback("TIL saved.");
+        emitTrackNotification({ title: "TIL saved", body: text, url: "/learning", tag: "quick-til" });
         router.refresh();
         setTimeout(() => {
           setOpen(false);

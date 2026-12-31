@@ -5,10 +5,12 @@ import { eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
+import * as t from "@/db/schema";
 import { users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { createSession } from "@/lib/auth/session";
 import { dashboardLayoutSchema, prefsSchema } from "@/lib/validators/settings";
+import { TABLES } from "@/server/export-format";
 
 /** Saves the user's customized dashboard canvas widgets. */
 export async function saveDashboardLayout(widgets: z.input<typeof dashboardLayoutSchema>) {
@@ -42,5 +44,65 @@ export async function changePassword(current: string, next: string) {
     .where(eq(users.id, user.id))
     .returning({ sessionVersion: users.sessionVersion });
   await createSession(user.id, sessionVersion);
+  return { ok: true };
+}
+
+const RESET_SCOPES = ["all", "habits", "money", "gym", "learning", "books", "mind", "goals"] as const;
+export type ResetScope = (typeof RESET_SCOPES)[number];
+
+/**
+ * Resets either all personal tracking data (for a clean start) or a specific module's pages.
+ */
+export async function resetAppData(rawScope: ResetScope) {
+  const scope = z.enum(RESET_SCOPES).parse(rawScope);
+  const user = await getCurrentUser();
+
+  await db.transaction(async (tx) => {
+    if (scope === "all") {
+      for (const table of [...TABLES].reverse()) {
+        await tx.delete(table).where(eq(table.userId, user.id));
+      }
+      const nextSettings = { ...user.settings };
+      delete nextSettings.dashboardWidgets;
+      await tx
+        .update(t.users)
+        .set({ xp: 0, settings: nextSettings, progressSyncedAt: null, progressChangedAt: null })
+        .where(eq(t.users.id, user.id));
+      return;
+    }
+
+    const targets =
+      scope === "habits"
+        ? [t.habitLogs, t.habits]
+        : scope === "money"
+          ? [t.goalContributions, t.savingsGoals, t.budgets, t.transactions, t.recurringRules, t.accounts, t.categories]
+          : scope === "gym"
+            ? [t.workoutSets, t.workouts, t.workoutTemplates, t.exercises, t.bodyMetrics]
+            : scope === "learning"
+              ? [t.studySessions, t.resources, t.tils, t.skills]
+              : scope === "books"
+                ? [t.highlights, t.readingLogs, t.books]
+                : scope === "mind"
+                  ? [t.notes, t.journalEntries]
+                  : [t.goalMilestones, t.goals, t.achievementsUnlocked, t.xpEvents];
+
+    for (const table of targets) {
+      await tx.delete(table).where(eq(table.userId, user.id));
+    }
+
+    if (scope === "goals") {
+      await tx
+        .update(t.users)
+        .set({ xp: 0, progressSyncedAt: null, progressChangedAt: new Date() })
+        .where(eq(t.users.id, user.id));
+    } else {
+      await tx
+        .update(t.users)
+        .set({ progressChangedAt: new Date() })
+        .where(eq(t.users.id, user.id));
+    }
+  });
+
+  refresh();
   return { ok: true };
 }

@@ -17,9 +17,12 @@ describe("parseChatCommand", () => {
     });
   });
 
-  it("parses habit, weight, reading, til, note, and mood commands", () => {
+  it("parses habit, study, weight, reading, til, note, and mood commands", () => {
     expect(parseChatCommand("done reading")).toEqual({ kind: "habit_done", query: "reading" });
+    expect(parseChatCommand("create habit Drink 3L water")).toEqual({ kind: "habit_create", name: "Drink 3L water" });
+    expect(parseChatCommand("studied 45 min React")).toEqual({ kind: "study", minutes: 45, skillQuery: "React" });
     expect(parseChatCommand("weight 71.5 kg")).toEqual({ kind: "weight", value: 71.5 });
+    expect(parseChatCommand("kharch 250 chai")).toEqual({ kind: "txn", type: "expense", amountMinor: 25000, note: "chai" });
     expect(parseChatCommand("read 20 pages")).toEqual({ kind: "reading", pages: 20 });
     expect(parseChatCommand("til React cache deduplicates RSC queries")).toEqual({
       kind: "til",

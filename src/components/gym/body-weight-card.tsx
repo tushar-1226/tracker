@@ -4,6 +4,7 @@ import { List, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { useActionState, useState, useTransition } from "react";
 import { ChartCard } from "@/components/charts/chart-card";
 import { LineChart } from "@/components/charts/line-chart";
+import { emitTrackNotification } from "@/components/pwa/notification-toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -31,13 +32,17 @@ export function BodyWeightCard({
     const queue = () => {
       const fields = Object.fromEntries([...fd.entries()].filter(([k, v]) => typeof v === "string" && !k.startsWith("$ACTION"))) as Record<string, string>;
       enqueue({ kind: "weight", fields });
+      emitTrackNotification({ title: "Weight saved on device", url: "/gym", tag: "body-weight" });
       setOpen(false);
       return { ok: true };
     };
     if (!navigator.onLine) return queue();
     try {
       const res = await logBodyMetric(prev, fd);
-      if ("ok" in res) setOpen(false);
+      if ("ok" in res) {
+        emitTrackNotification({ title: "Weight logged", body: `${fd.get("weight")} ${units} saved.`, url: "/gym", tag: "body-weight" });
+        setOpen(false);
+      }
       return res;
     } catch (e) {
       if (isOffline(e)) return queue();

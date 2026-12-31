@@ -7,6 +7,7 @@ import { Ring } from "@/components/charts/ring";
 import { HabitControl } from "@/components/habits/habit-control";
 import { HabitIcon } from "@/components/habits/icons";
 import { useHabitLogs } from "@/components/habits/use-habit-logs";
+import { emitTrackNotification } from "@/components/pwa/notification-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isDone } from "@/lib/habits/stats";
@@ -66,7 +67,8 @@ export function MiniTrackTab({
         enqueue({ id: clientId, kind: "transaction", fields });
         setAmount("");
         setNote("");
-        setStatus("Queued offline · will sync");
+        setStatus("Saved on device");
+        emitTrackNotification({ title: "Saved on device", url: "/money", tag: "mini-txn" });
       };
       if (!navigator.onLine) return queue();
       const fd = new FormData();
@@ -78,6 +80,12 @@ export function MiniTrackTab({
           setAmount("");
           setNote("");
           setStatus(`Logged ${txnType}!`);
+          emitTrackNotification({
+            title: txnType === "income" ? "Income added" : "Expense logged",
+            body: fields.note || undefined,
+            url: "/money",
+            tag: "mini-txn",
+          });
           onMutated();
         } else {
           setStatus(res?.errors?.amount?.[0] ?? "Check amount");
@@ -98,7 +106,7 @@ export function MiniTrackTab({
       const queue = () => {
         enqueue({ kind: "weight", fields });
         setWeight("");
-        setStatus("Weight queued offline");
+        setStatus("Saved on device");
       };
       if (!navigator.onLine) return queue();
       const fd = new FormData();
@@ -108,6 +116,7 @@ export function MiniTrackTab({
         await logBodyMetric(undefined, fd);
         setWeight("");
         setStatus("Weight saved!");
+        emitTrackNotification({ title: "Weight logged", body: `${fields.weight} ${mini.units}`, url: "/gym", tag: "mini-weight" });
         onMutated();
       } catch (err) {
         if (isOffline(err)) return queue();
@@ -123,12 +132,13 @@ export function MiniTrackTab({
       const entry = { mood: nextMood, energy: null, sleepHours: null, gratitude: null, content: null };
       if (!navigator.onLine) {
         enqueue({ kind: "journal", date: mini.today, entry });
-        setStatus("Mood queued offline");
+        setStatus("Saved on device");
         return;
       }
       try {
         await saveEntry(mini.today, entry);
         setStatus(`Mood ${nextMood}/5 saved`);
+        emitTrackNotification({ title: "Mood logged", body: `${nextMood}/5 for today`, url: "/journal", tag: "mini-mood" });
         onMutated();
       } catch (err) {
         if (isOffline(err)) enqueue({ kind: "journal", date: mini.today, entry });
@@ -276,12 +286,13 @@ export function MiniTrackTab({
                 if (!navigator.onLine) {
                   enqueue({ kind: "reading", bookId: mini.readingNow!.id, mode: "add", value: n, date: mini.today });
                   setPages("");
-                  setStatus("Pages queued offline");
+                  setStatus("Saved on device");
                   return;
                 }
                 await logReading(mini.readingNow!.id, "add", n, mini.today);
                 setPages("");
                 setStatus(`+${n} pages logged!`);
+                emitTrackNotification({ title: "Reading logged", body: `+${n} pages · ${mini.readingNow!.title}`, url: `/books/${mini.readingNow!.id}`, tag: "mini-read" });
                 onMutated();
               });
             }}

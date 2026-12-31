@@ -4,6 +4,7 @@ import { LoaderCircle, Play, Square } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { Ring } from "@/components/charts/ring";
+import { emitTrackNotification } from "@/components/pwa/notification-toast";
 import { Magnetic } from "@/components/motion/magnetic";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
@@ -92,6 +93,12 @@ export function FocusTimer({ skills }: { skills: { id: string; name: string }[] 
   const save = (minutes: number) =>
     startTransition(async () => {
       await logFocusSession(focus!.skillId, minutes, summary);
+      emitTrackNotification({
+        title: "Focus session logged",
+        body: `${minutes} min${skillName ? ` · ${skillName}` : ""}`,
+        url: "/learning",
+        tag: "focus-save",
+      });
       write(null);
       setSummary("");
       setStopped(null);

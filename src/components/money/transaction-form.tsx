@@ -2,6 +2,7 @@
 
 import { LoaderCircle, Repeat, Trash2 } from "lucide-react";
 import { useActionState, useState, useTransition } from "react";
+import { emitTrackNotification } from "@/components/pwa/notification-toast";
 import { Button } from "@/components/ui/button";
 import { Chips } from "@/components/ui/chips";
 import { DialogContent } from "@/components/ui/dialog";
@@ -38,13 +39,23 @@ export function TransactionForm({ draft, onDone }: { draft?: TxnDraft; onDone: (
     const queue = () => {
       const fields = Object.fromEntries([...fd.entries()].filter(([k, v]) => typeof v === "string" && k !== "clientId" && !k.startsWith("$ACTION"))) as Record<string, string>;
       enqueue({ id: clientId!, kind: "transaction", fields });
+      emitTrackNotification({ title: "Saved on device", body: "Will update once online.", url: "/money" });
       onDone();
       return { ok: true } as FormState;
     };
     if (clientId && !navigator.onLine) return queue();
     try {
       const res = await saveTransaction(prev, fd);
-      if (res?.ok) onDone();
+      if (res?.ok) {
+        const note = String(fd.get("note") ?? "").trim();
+        emitTrackNotification({
+          title: editing ? "Transaction updated" : type === "income" ? "Income added" : type === "transfer" ? "Transfer saved" : "Expense logged",
+          body: note || undefined,
+          url: "/money",
+          tag: "money-txn",
+        });
+        onDone();
+      }
       return res;
     } catch (e) {
       if (clientId && isOffline(e)) return queue();

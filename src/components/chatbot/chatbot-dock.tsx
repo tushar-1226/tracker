@@ -237,7 +237,7 @@ export function ChatbotDock({
           <motion.div
             ref={winRef}
             role="dialog"
-            aria-label="Track Mini App & Chatbot"
+            aria-label="Track Assistant"
             initial={{ opacity: 0, scale: 0.88, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 18 }}
@@ -305,7 +305,7 @@ export function ChatbotDock({
               ) : !mini ? (
                 <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-xs font-bold text-muted">
                   <LoaderCircle className={cn("size-5", loadingMini && "animate-spin")} />
-                  <span>{loadingMini ? "Loading your Track mini-app…" : "Tap reload or check connection."}</span>
+                  <span>{loadingMini ? "Loading your stats…" : "Check your connection and try again."}</span>
                 </div>
               ) : tab === "track" ? (
                 <MiniTrackTab mini={mini} onMutated={loadMini} />

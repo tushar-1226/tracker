@@ -1,11 +1,11 @@
 import "server-only";
-import { and, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, max, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { bodyMetrics, habits as habitsTable, journalEntries, notes, readingLogs, tils, transactions } from "@/db/schema";
+import { bodyMetrics, habits as habitsTable, journalEntries, notes, readingLogs, skills as skillsTable, studySessions, tils, transactions } from "@/db/schema";
 import type { UserSettings } from "@/db/schema/users";
 import { type Day, WEEKDAY_SHORT, addDays, dayOfWeek, eachDay, startOfWeek } from "@/lib/dates";
 import { fromDisplayWeight } from "@/lib/fitness";
-import { dayCompletion, isDone } from "@/lib/habits/stats";
+import { computeStats, dayCompletion, isDone } from "@/lib/habits/stats";
 import { type HabitView, logMap } from "@/lib/habits/view";
 import { formatMoney, parseAmount } from "@/lib/money/math";
 import type { LifeParts } from "@/lib/progress/life-score";
@@ -15,6 +15,7 @@ import { getProgress } from "@/server/progress";
 import { markProgressChanged } from "@/server/progress-changed";
 import { ensureMoneySetup, listAccounts, listCategories, spentOn } from "@/server/queries/money";
 import { searchAll } from "@/server/actions/search";
+import { getPeriodSummaries } from "@/server/summary";
 import { resolveActiveWorkspaceId } from "@/server/workspaces";
 
 export type ChatRole = "user" | "assistant";
@@ -31,6 +32,7 @@ export type ChatbotMode = "built-in" | "gemini" | "openai";
 export type ChatbotResponse = {
   reply: string;
   mode: ChatbotMode;
+  didWrite?: boolean;
   cards?: ChatCard[];
   suggestions?: string[];
 };
@@ -115,7 +117,9 @@ export async function getMiniTrackSnapshot(user: UserLike, today: Day): Promise<
 export type ParsedCommand =
   | { kind: "txn"; type: "expense" | "income"; amountMinor: number; note: string }
   | { kind: "habit_done"; query: string }
+  | { kind: "habit_create"; name: string }
   | { kind: "weight"; value: number }
+  | { kind: "study"; minutes: number; skillQuery: string }
   | { kind: "til"; text: string }
   | { kind: "note"; title: string; text: string }
   | { kind: "reading"; pages: number }
@@ -138,13 +142,13 @@ const MOOD_WORDS: Record<string, number> = {
   awesome: 5,
 };
 
-/** Parses short chat commands like "spent 250 chai", "done reading", "weight 71.5", "read 20 pages". */
+/** Parses short chat commands like "spent 250 chai", "done reading", "weight 71.5", "create habit Walk". */
 export function parseChatCommand(raw: string): ParsedCommand {
   const msg = raw.trim();
   if (!msg) return null;
 
-  // Expense / income: "spent 250 coffee", "expense 1200 groceries", "paid 500 auto", "income 5000 freelance"
-  const txnMatch = msg.match(/^(?:log\s+)?(spent|spend|expense|paid|income|earned|received)\s+[₹$€£]?\s*([\d,]+(?:\.\d{1,2})?)\s*(?:on|for|from)?\s*(.*)$/i);
+  // Expense / income: "spent 250 coffee", "kharch 250 chai", "income 5,000 freelance"
+  const txnMatch = msg.match(/^(?:log\s+)?(spent|spend|expense|paid|kharch|income|earned|received)\s+[₹$€£]?\s*([\d,]+(?:\.\d{1,2})?)\s*(?:on|for|from)?\s*(.*)$/i);
   if (txnMatch) {
     const verb = txnMatch[1].toLowerCase();
     const amountMinor = parseAmount(txnMatch[2]);
@@ -154,17 +158,32 @@ export function parseChatCommand(raw: string): ParsedCommand {
     }
   }
 
+  // Create habit: "create habit Drink water", "add habit Morning walk"
+  const createHabitMatch = msg.match(/^(?:create|add|new)\s+habit\s+(.+)$/i);
+  if (createHabitMatch && createHabitMatch[1].trim().length >= 2) {
+    return { kind: "habit_create", name: createHabitMatch[1].trim().slice(0, 60) };
+  }
+
   // Habit done: "done reading", "complete walk", "check meditation"
   const habitMatch = msg.match(/^(?:done|complete|completed|check|mark)\s+(?:habit\s+)?(.+)$/i);
   if (habitMatch && habitMatch[1].trim().length >= 2) {
     return { kind: "habit_done", query: habitMatch[1].trim() };
   }
 
-  // Weight: "weight 71.5", "log weight 71.5 kg"
-  const weightMatch = msg.match(/^(?:log\s+)?weight\s+(\d+(?:\.\d{1,2})?)\s*(?:kg|lb|lbs)?$/i);
+  // Weight: "weight 71.5", "wazan 72", "log weight 71.5 kg"
+  const weightMatch = msg.match(/^(?:log\s+)?(?:weight|wazan)\s+(\d+(?:\.\d{1,2})?)\s*(?:kg|lb|lbs)?$/i);
   if (weightMatch) {
     const v = Number(weightMatch[1]);
     if (Number.isFinite(v) && v > 15 && v < 400) return { kind: "weight", value: v };
+  }
+
+  // Study: "studied 30 min", "study 45m React"
+  const studyMatch = msg.match(/^(?:log\s+)?(?:study|studied)\s+(\d{1,3})\s*(?:min|mins|minutes|m)?\s*(.*)$/i);
+  if (studyMatch) {
+    const minutes = Number(studyMatch[1]);
+    if (Number.isFinite(minutes) && minutes > 0 && minutes <= 600) {
+      return { kind: "study", minutes, skillQuery: studyMatch[2].trim() };
+    }
   }
 
   // Reading: "read 20 pages", "log reading 15"
@@ -261,22 +280,29 @@ export async function runChatbotTurn({
     const hits = await searchAll(q);
     if (!hits.length) {
       return {
-        reply: `I couldn't find anything matching "${q}" across your notes, journal, transactions, books, or habits.`,
+        reply: `I couldn't find anything matching "${q}" across your notes, journal, money, books, or habits.`,
         mode: "built-in",
         suggestions: ["How is my day going?", "What habits are left?"],
       };
     }
+    const kindLabel: Record<string, string> = {
+      note: "Note",
+      journal: "Journal",
+      transaction: "Money",
+      book: "Book",
+      habit: "Habit",
+    };
     return {
       reply: `Found ${hits.length} match${hits.length === 1 ? "" : "es"} for "${q}":`,
       mode: "built-in",
-      cards: hits.slice(0, 6).map((h) => ({ label: h.kind.toUpperCase(), value: h.title, href: h.href })),
+      cards: hits.slice(0, 6).map((h) => ({ label: kindLabel[h.kind] ?? "Match", value: h.title, href: h.href })),
       suggestions: ["Today's summary", "Spent today & budget"],
     };
   }
 
   // Optional AI provider for open-ended questions (when GEMINI_API_KEY or OPENAI_API_KEY is configured)
   const provider = configuredAiProvider();
-  const isTrackShortcut = /^(help|summary|today|status|habits?|streaks?|money|spend|spent|budget|net worth|gym|workout|weight|books?|read|reading|goals?|xp|horoscope|sky)\b/i.test(lower);
+  const isTrackShortcut = /^(help|summary|today|status|aaj|habits?|streaks?|money|spend|spent|kharch|budget|net worth|gym|workout|weight|wazan|books?|read|reading|goals?|xp|horoscope|sky|week|compare|weekly|category|categories|coach|advice|plan|focus)\b/i.test(lower);
   if (provider !== "built-in" && !isTrackShortcut) {
     const contextPrompt = [
       `You are Track Assistant inside ${user.name}'s personal life tracker app. Today is ${today}.`,
@@ -298,16 +324,120 @@ export async function runChatbotTurn({
     }
   }
 
-  // Built-in Track Q&A responses
+  // Built-in Q&A responses
   if (/^(hi|hello|hey|namaste|yo|help|\?)/i.test(lower) || /\bwhat can you do\b/i.test(lower)) {
     return {
-      reply: `Hey ${user.name}! Ask me about your day, or log things right here in chat:\n• "spent 250 chai" or "income 5000 freelance"\n• "done <habit name>"\n• "weight 71.5" or "read 20 pages"\n• "mood good", "til <insight>", or "note <text>"\n• "search <keyword>"`,
+      reply: `Hey ${user.name}! Ask me about your day, weekly progress, or log things right here:\n• "spent 250 chai" or "income 5,000 freelance"\n• "done <habit>" or "create habit <name>"\n• "weight 71.5", "study 30 min", or "read 20 pages"\n• "mood good", "til <insight>", or "note <text>"\n• "compare this week" or "search <keyword>"`,
       mode: "built-in",
-      suggestions: ["How is my day going?", "What habits are left?", "Spent today & budget", "Today's sky"],
+      suggestions: ["Plan my day", "Compare this week", "Where did I spend?", "What habits are left?"],
     };
   }
 
-  if (/\b(habit|streak|routine|pending|left)\b/i.test(lower)) {
+  if (/\b(coach|advice|focus|plan|suggest|what should i do|kya karu)\b/i.test(lower)) {
+    const tips: string[] = [];
+    if (pendingHabits.length > 0) {
+      tips.push(`Finish ${pendingHabits.slice(0, 2).map((h) => h.name).join(" & ")}${pendingHabits.length > 2 ? ` (+${pendingHabits.length - 2} more)` : ""}`);
+    } else if (habitTally.due > 0) {
+      tips.push("All habits are checked off today!");
+    }
+    const wTarget = user.settings.workoutTarget ?? 3;
+    if (workoutsWeek < wTarget) {
+      tips.push(`Get a workout in (${workoutsWeek}/${wTarget} this week)`);
+    }
+    if (studyToday < (user.settings.learningTarget ?? 30)) {
+      tips.push(`Log ${Math.max(5, (user.settings.learningTarget ?? 30) - studyToday)} min of learning`);
+    }
+    if (!todayJournal?.mood) {
+      tips.push("Take 10 seconds for a mood check-in");
+    }
+    const h = getHoroscope(user.settings, today);
+    if (h?.panchang.rahuKaal) {
+      tips.push(`Note Rahu Kaal window today (${h.panchang.rahuKaal.start}–${h.panchang.rahuKaal.end})`);
+    }
+    return {
+      reply: tips.length
+        ? `Here is a focused game plan for today:\n${tips.slice(0, 4).map((t) => `• ${t}`).join("\n")}`
+        : `You're on top of everything today! Life Score is ${snapshot.life.today ?? 0}/100.`,
+      mode: "built-in",
+      cards: [
+        { label: "Life Score", value: `${snapshot.life.today ?? 0} / 100`, href: "/progress" },
+        { label: "Habits left", value: `${pendingHabits.length} remaining`, href: "/habits" },
+      ],
+      suggestions: pendingHabits[0] ? [`done ${pendingHabits[0].name}`, "Compare this week"] : ["Compare this week", "Where did I spend?"],
+    };
+  }
+
+  if (/\b(week|compare|weekly|last 7|7 days)\b/i.test(lower)) {
+    const [thisWeek, lastWeek] = await getPeriodSummaries(
+      user.id,
+      user.settings,
+      [
+        [weekStart, today],
+        [addDays(weekStart, -7), addDays(weekStart, -1)],
+      ],
+      snapshot.summaryHistory,
+      workspaceId,
+    );
+    const spendDiff = thisWeek.money.spent - lastWeek.money.spent;
+    const habitPct = thisWeek.habits.rate !== null ? `${Math.round(thisWeek.habits.rate * 100)}%` : "—";
+    const lastHabitPct = lastWeek.habits.rate !== null ? `${Math.round(lastWeek.habits.rate * 100)}%` : "—";
+    return {
+      reply: `This week vs last week:\n• Habits: ${habitPct} (last week ${lastHabitPct})\n• Spent: ${money(thisWeek.money.spent)} (${spendDiff >= 0 ? `+${money(spendDiff)}` : `${money(spendDiff)}`} vs last week)\n• Workouts: ${thisWeek.fitness.workouts} vs ${lastWeek.fitness.workouts}\n• Study: ${thisWeek.learning.minutes} min vs ${lastWeek.learning.minutes} min`,
+      mode: "built-in",
+      cards: [
+        { label: "Spent this week", value: money(thisWeek.money.spent), href: "/money" },
+        { label: "Habits rate", value: habitPct, href: "/habits" },
+      ],
+      suggestions: ["Where did I spend?", "Best streaks", "Plan my day"],
+    };
+  }
+
+  if (/\b(category|categories|where did i spend|breakdown|top spend)\b/i.test(lower)) {
+    const [thisWeek] = await getPeriodSummaries(
+      user.id,
+      user.settings,
+      [[weekStart, today]],
+      snapshot.summaryHistory,
+      workspaceId,
+    );
+    const cats = thisWeek.money.topCategories;
+    if (!cats.length) {
+      return {
+        reply: "No categorized expenses this week yet.",
+        mode: "built-in",
+        cards: [{ label: "Money", value: money(spentToday), href: "/money" }],
+        suggestions: ["spent 200 lunch", "How is my day going?"],
+      };
+    }
+    return {
+      reply: `Top spending categories this week:\n${cats.map((c) => `• ${c.name}: ${money(c.total)}`).join("\n")}`,
+      mode: "built-in",
+      cards: cats.map((c) => ({ label: c.name, value: money(c.total), href: "/money" })),
+      suggestions: ["Compare this week", "Spent today & budget"],
+    };
+  }
+
+  if (/\b(best|top|longest)\b.*\b(streak|habit)\b|\bconsistency\b/i.test(lower)) {
+    const topStreaks = habitItems
+      .map((i) => ({ id: i.habit.id, name: i.habit.name, ...computeStats(i.habit, i.logs, today, user.settings.weekStartsOn ?? 1) }))
+      .sort((a, b) => b.current - a.current)
+      .slice(0, 3);
+    if (!topStreaks.length) {
+      return {
+        reply: "You don't have any habits yet. Say \"create habit Morning walk\" to start one!",
+        mode: "built-in",
+        suggestions: ["create habit Drink water"],
+      };
+    }
+    return {
+      reply: `Your top active streaks:\n${topStreaks.map((s) => `• ${s.name}: ${s.current} ${s.unit} (best: ${s.best})`).join("\n")}`,
+      mode: "built-in",
+      cards: topStreaks.map((s) => ({ label: "Streak", value: `${s.name} · ${s.current} ${s.unit}`, href: `/habits/${s.id}` })),
+      suggestions: ["What habits are left?", "Plan my day"],
+    };
+  }
+
+  if (/\b(habit|streak|routine|pending|left|bacha)\b/i.test(lower)) {
     const leftNames = pendingHabits.slice(0, 6).map((h) => h.name);
     const reply =
       habitTally.due === 0
@@ -319,11 +449,11 @@ export async function runChatbotTurn({
       reply,
       mode: "built-in",
       cards: [{ label: "Habits today", value: `${habitTally.done}/${habitTally.due} done`, href: "/habits" }],
-      suggestions: pendingHabits[0] ? [`done ${pendingHabits[0].name}`, "How is my day going?"] : ["How is my day going?"],
+      suggestions: pendingHabits[0] ? [`done ${pendingHabits[0].name}`, "Best streaks"] : ["Plan my day"],
     };
   }
 
-  if (/\b(money|spend|spent|expense|budget|net worth|balance|saving)\b/i.test(lower)) {
+  if (/\b(money|spend|spent|expense|budget|net worth|balance|saving|kharch)\b/i.test(lower)) {
     const netWorth = Math.round(snapshot.lookups.netWorth * 100);
     const limit = snapshot.money.totalLimit;
     return {
@@ -333,7 +463,7 @@ export async function runChatbotTurn({
         { label: "Spent today", value: money(spentToday), href: "/money" },
         { label: "Net worth", value: money(netWorth), href: "/budget" },
       ],
-      suggestions: ["spent 150 coffee", "How is my day going?"],
+      suggestions: ["Where did I spend?", "spent 150 coffee"],
     };
   }
 
@@ -459,8 +589,37 @@ async function executeCommand({
       return {
         reply: `Logged ${cmd.type}: ${money(cmd.amountMinor)}${cmd.note ? ` (${cmd.note})` : ""} under ${account.name}${cat ? ` · ${cat.name}` : ""}.`,
         mode: "built-in",
+        didWrite: true,
         cards: [{ label: cmd.type === "income" ? "Income logged" : "Expense logged", value: money(cmd.amountMinor), href: "/money" }],
-        suggestions: ["Spent today & budget", "How is my day going?"],
+        suggestions: ["Spent today & budget", "Where did I spend?"],
+      };
+    }
+
+    case "habit_create": {
+      const habitScope = workspaceId
+        ? eq(habitsTable.workspaceId, workspaceId)
+        : and(eq(habitsTable.userId, userId), isNull(habitsTable.workspaceId));
+      const [{ last }] = await db.select({ last: max(habitsTable.position) }).from(habitsTable).where(habitScope);
+      const [created] = await db
+        .insert(habitsTable)
+        .values({
+          userId,
+          workspaceId,
+          name: cmd.name,
+          type: "check",
+          target: 1,
+          frequency: { kind: "daily" },
+          startDate: today,
+          position: (last ?? -1) + 1,
+        })
+        .returning({ id: habitsTable.id, name: habitsTable.name });
+      await markProgressChanged(userId);
+      return {
+        reply: `Created new habit "${created.name}"!`,
+        mode: "built-in",
+        didWrite: true,
+        cards: [{ label: "New habit", value: created.name, href: `/habits/${created.id}` }],
+        suggestions: [`done ${created.name}`, "What habits are left?"],
       };
     }
 
@@ -497,8 +656,34 @@ async function executeCommand({
       return {
         reply: `Checked off "${match.name}" for today!`,
         mode: "built-in",
+        didWrite: true,
         cards: [{ label: "Habit done", value: match.name, href: `/habits/${match.id}` }],
-        suggestions: ["What habits are left?", "How is my day going?"],
+        suggestions: ["What habits are left?", "Best streaks"],
+      };
+    }
+
+    case "study": {
+      const skillRows = await db
+        .select({ id: skillsTable.id, name: skillsTable.name })
+        .from(skillsTable)
+        .where(and(eq(skillsTable.userId, userId), isNull(skillsTable.archivedAt)));
+      const q = cmd.skillQuery.toLowerCase();
+      const skill = (q ? skillRows.find((s) => s.name.toLowerCase().includes(q)) : null) ?? skillRows[0];
+      if (!skill) {
+        return {
+          reply: "Add a skill in Learning first so I can log your study time against it!",
+          mode: "built-in",
+          cards: [{ label: "Learning", value: "Add a skill", href: "/learning" }],
+        };
+      }
+      await db.insert(studySessions).values({ userId, skillId: skill.id, date: today, minutes: cmd.minutes });
+      await markProgressChanged(userId);
+      return {
+        reply: `Logged ${cmd.minutes} min of ${skill.name} today.`,
+        mode: "built-in",
+        didWrite: true,
+        cards: [{ label: "Study logged", value: `${cmd.minutes} min · ${skill.name}`, href: "/learning" }],
+        suggestions: ["How is my day going?"],
       };
     }
 
@@ -512,6 +697,7 @@ async function executeCommand({
       return {
         reply: `Saved today's weight: ${cmd.value} ${units}.`,
         mode: "built-in",
+        didWrite: true,
         cards: [{ label: "Body weight", value: `${cmd.value} ${units}`, href: "/gym" }],
         suggestions: ["How are my workouts going?"],
       };
@@ -540,6 +726,7 @@ async function executeCommand({
       return {
         reply: `Logged +${cmd.pages} pages on "${current.title}".`,
         mode: "built-in",
+        didWrite: true,
         cards: [{ label: current.title, value: `+${cmd.pages} pages`, href: `/books/${current.id}` }],
         suggestions: ["How is my day going?"],
       };
@@ -551,6 +738,7 @@ async function executeCommand({
       return {
         reply: `Saved TIL: "${cmd.text}".`,
         mode: "built-in",
+        didWrite: true,
         cards: [{ label: "Learning", value: "Open TILs", href: "/learning" }],
         suggestions: ["How is my day going?"],
       };
@@ -561,6 +749,7 @@ async function executeCommand({
       return {
         reply: `Saved note "${cmd.title}".`,
         mode: "built-in",
+        didWrite: true,
         cards: [{ label: "Note created", value: cmd.title, href: `/notes/${row.id}` }],
         suggestions: ["How is my day going?"],
       };
@@ -575,6 +764,7 @@ async function executeCommand({
       return {
         reply: `Logged today's mood as ${cmd.mood}/5.`,
         mode: "built-in",
+        didWrite: true,
         cards: [{ label: "Journal", value: `Mood ${cmd.mood}/5`, href: "/journal" }],
         suggestions: ["How is my day going?"],
       };

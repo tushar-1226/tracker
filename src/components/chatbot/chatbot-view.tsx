@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowUpRight, Bot, LoaderCircle, Mic, Send, Sparkles, Trash2 } from "lucide-react";
+import { ArrowUpRight, Bot, LoaderCircle, Mic, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { emitTrackNotification } from "@/components/pwa/notification-toast";
 import { Button } from "@/components/ui/button";
 import { haptic } from "@/lib/mobile";
 import { cn } from "@/lib/utils";
@@ -32,10 +33,10 @@ type SpeechRecognitionCtor = new () => {
 const STORAGE_PREFIX = "track:chatbot:v1:";
 const CHAT_EVENT = "track:chatbot-change";
 const DEFAULT_SUGGESTIONS = [
-  "How is my day going?",
+  "Plan my day",
+  "Compare this week",
+  "Where did I spend?",
   "What habits are left?",
-  "Spent today & budget",
-  "Today's sky",
   "spent 150 coffee",
   "mood good",
 ];
@@ -125,7 +126,7 @@ export function ChatbotView({
     id: "welcome",
     role: "assistant",
     mode: provider,
-    content: `Hey ${userName}! Ask about your day, search your data, or tap/type a quick log like "spent 250 chai", "done reading", "weight 71.5", or "read 20 pages".`,
+    content: `Hey ${userName}! Ask about your day, weekly progress, or type something like "spent 250 chai", "done reading", "study 30 min", or "create habit Walk".`,
     suggestions: DEFAULT_SUGGESTIONS,
     at: 0,
   };
@@ -151,7 +152,7 @@ export function ChatbotView({
     if (!navigator.onLine) {
       writeChat(storageKey, [
         ...nextHistory,
-        createMsg("assistant", "You're offline right now. Reconnect to ask questions or log items through the chatbot.", { mode: "built-in" }),
+        createMsg("assistant", "You're offline right now. Connect to the internet to ask or log from chat.", { mode: "built-in" }),
       ]);
       return;
     }
@@ -169,7 +170,14 @@ export function ChatbotView({
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as ChatbotResponse;
       haptic(12);
-      if (data.cards?.length) onMutated?.();
+      if (data.didWrite) {
+        onMutated?.();
+        emitTrackNotification({
+          title: "Logged from chat",
+          body: data.reply.split("\n")[0],
+          url: data.cards?.[0]?.href,
+        });
+      }
       writeChat(storageKey, [
         ...nextHistory,
         createMsg("assistant", data.reply, {
@@ -181,7 +189,7 @@ export function ChatbotView({
     } catch {
       writeChat(storageKey, [
         ...nextHistory,
-        createMsg("assistant", "Couldn't reach the assistant right now. Try again in a moment.", { mode: "built-in" }),
+        createMsg("assistant", "Something went wrong. Please try again in a moment.", { mode: "built-in" }),
       ]);
     } finally {
       setSending(false);
@@ -227,14 +235,8 @@ export function ChatbotView({
               <Bot className="size-5" strokeWidth={2.2} />
             </span>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="truncate text-base font-black tracking-tight">Track Chatbot</h1>
-                <span className="inline-flex items-center gap-1 rounded-md border-2 border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-extrabold uppercase">
-                  <Sparkles className="size-2.5 text-tint" />
-                  {provider}
-                </span>
-              </div>
-              <p className="truncate text-xs font-medium text-muted">Ask stats or type commands to log fast</p>
+              <h1 className="truncate text-base font-black tracking-tight">Track Assistant</h1>
+              <p className="truncate text-xs font-medium text-muted">Ask anything or log in seconds</p>
             </div>
           </div>
           {stored.length > 0 && (

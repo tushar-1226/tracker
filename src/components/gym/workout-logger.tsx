@@ -17,6 +17,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { emitTrackNotification } from "@/components/pwa/notification-toast";
 import { Magnetic } from "@/components/motion/magnetic";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -228,6 +229,12 @@ export function WorkoutLogger({
     startFinish(async () => {
       await flush();
       const res = await finishWorkout(workout.id);
+      emitTrackNotification({
+        title: "Workout complete!",
+        body: `+${res.xp} XP${res.prSetIds.length ? ` · ${res.prSetIds.length} new record!` : ""}`,
+        url: "/gym",
+        tag: "workout-finish",
+      });
       setSummary({ xp: res.xp, prs: res.prSetIds.length });
     });
 

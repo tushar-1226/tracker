@@ -1,8 +1,9 @@
 "use client";
 
-import { Download, LoaderCircle, LogOut, Minus, Plus, Upload } from "lucide-react";
+import { Download, Eraser, LoaderCircle, LogOut, Minus, Plus, RotateCcw, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { emitTrackNotification } from "@/components/pwa/notification-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
@@ -11,9 +12,10 @@ import { Label } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
 import { ThemePicker } from "@/components/layout/theme-toggle";
 import type { UserSettings } from "@/db/schema";
+import { clearAppHistory } from "@/lib/client-reset";
 import { CURRENCIES, currencySymbol } from "@/lib/money/math";
 import { logout } from "@/server/actions/auth";
-import { changePassword, updateName, updatePreferences } from "@/server/actions/settings";
+import { type ResetScope, changePassword, resetAppData, updateName, updatePreferences } from "@/server/actions/settings";
 
 /** Preferences save the moment they change. */
 export function PreferencesCard({ settings }: { settings: UserSettings }) {
@@ -172,10 +174,24 @@ export function AccountCard({ name, email }: { name: string; email: string }) {
   );
 }
 
+const RESET_OPTIONS: { value: ResetScope; label: string; hint: string }[] = [
+  { value: "all", label: "Everything (full fresh start)", hint: "Clears all pages, streaks, logs, XP, and browser history" },
+  { value: "habits", label: "Habits", hint: "Clears habits and check-in history" },
+  { value: "money", label: "Money & Budget", hint: "Clears accounts, transactions, budgets, and savings" },
+  { value: "gym", label: "Gym", hint: "Clears workouts, sets, templates, and body weight" },
+  { value: "learning", label: "Learning", hint: "Clears skills, study sessions, and TILs" },
+  { value: "books", label: "Books", hint: "Clears books, reading logs, and highlights" },
+  { value: "mind", label: "Journal & Notes", hint: "Clears journal entries and notes" },
+  { value: "goals", label: "Goals & Achievements", hint: "Clears goals, milestones, badges, and XP" },
+];
+
 export function DataCard() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetScope, setResetScope] = useState<ResetScope>("all");
+  const [confirmText, setConfirmText] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -189,15 +205,35 @@ export function DataCard() {
       } else {
         const total = Object.values(body.counts as Record<string, number>).reduce((a, b) => a + b, 0);
         setMsg(`Imported ${total.toLocaleString("en-IN")} records.`);
+        emitTrackNotification({ title: "Backup restored", body: `${total.toLocaleString("en-IN")} items imported.` });
         router.refresh();
       }
       setFile(null);
     });
 
+  const handleClearHistory = () => {
+    clearAppHistory();
+    setMsg("Chat, layout, and device history cleared.");
+    emitTrackNotification({ title: "History cleared", body: "Chat messages and device history were cleared." });
+    router.refresh();
+  };
+
+  const handleReset = () =>
+    startTransition(async () => {
+      await resetAppData(resetScope);
+      if (resetScope === "all") clearAppHistory();
+      setResetOpen(false);
+      setConfirmText("");
+      const label = RESET_OPTIONS.find((o) => o.value === resetScope)?.label ?? "Selected pages";
+      setMsg(`${label} cleared. Ready for a fresh start.`);
+      emitTrackNotification({ title: "Fresh start ready", body: `${label} cleared.`, url: "/" });
+      router.refresh();
+    });
+
   return (
     <Card className="flex h-full flex-col gap-5">
-      <CardLabel>Your data</CardLabel>
-      <p className="text-sm text-muted">Everything you track, in one JSON file. Keep a backup, or move to another server.</p>
+      <CardLabel>Your data &amp; reset</CardLabel>
+      <p className="text-sm text-muted">Back up your account, clear local chat/device history, or reset pages to start fresh.</p>
       <div className="flex flex-wrap gap-2">
         <Button asChild>
           <a href="/api/export" download>
@@ -206,6 +242,21 @@ export function DataCard() {
         </Button>
         <Button variant="outline" onClick={() => input.current?.click()} disabled={pending}>
           {pending ? <LoaderCircle className="animate-spin" /> : <Upload />} Import
+        </Button>
+        <Button type="button" variant="outline" onClick={handleClearHistory} disabled={pending}>
+          <Eraser /> Clear history
+        </Button>
+        <Button
+          type="button"
+          variant="soft"
+          onClick={() => {
+            setResetScope("all");
+            setConfirmText("");
+            setResetOpen(true);
+          }}
+          disabled={pending}
+        >
+          <RotateCcw /> Reset app
         </Button>
         <input
           ref={input}
@@ -219,7 +270,8 @@ export function DataCard() {
           }}
         />
       </div>
-      {msg && <p className="border-t pt-3 text-xs">{msg}</p>}
+      {msg && <p className="border-t pt-3 text-xs font-bold">{msg}</p>}
+
       <Dialog open={!!file} onOpenChange={(o) => !o && setFile(null)}>
         <DialogContent title="Replace all data?" description={`Importing “${file?.name}” replaces everything in this account — habits, money, workouts, notes, all of it. Export first if you want a backup.`}>
           <div className="flex justify-end gap-2">
@@ -229,6 +281,56 @@ export function DataCard() {
             <Button onClick={runImport} disabled={pending}>
               {pending ? <LoaderCircle className="animate-spin" /> : "Replace & import"}
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={resetOpen} onOpenChange={(o) => { setResetOpen(o); if (!o) setConfirmText(""); }}>
+        <DialogContent title="Reset & start fresh" description="Choose whether to reset the entire app or clear specific pages.">
+          <div className="space-y-4">
+            <div className="grid max-h-64 gap-2 overflow-y-auto pr-1" data-lenis-prevent>
+              {RESET_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setResetScope(opt.value)}
+                  className={`rounded-xl border-2 p-3 text-left transition-colors ${
+                    resetScope === opt.value
+                      ? "border-border bg-tint-soft shadow-[3px_3px_0_0_var(--shadow-color)]"
+                      : "border-border/30 bg-subtle/50"
+                  }`}
+                >
+                  <p className="text-sm font-extrabold">{opt.label}</p>
+                  <p className="text-xs text-muted">{opt.hint}</p>
+                </button>
+              ))}
+            </div>
+
+            {resetScope === "all" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="reset-confirm">Type RESET to confirm clearing everything</Label>
+                <Input
+                  id="reset-confirm"
+                  value={confirmText}
+                  onChange={(e) => setConfirmText(e.target.value)}
+                  placeholder="RESET"
+                  autoComplete="off"
+                />
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <DialogClose asChild>
+                <Button type="button" variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button
+                type="button"
+                disabled={pending || (resetScope === "all" && confirmText.trim().toUpperCase() !== "RESET")}
+                onClick={handleReset}
+              >
+                {pending ? <LoaderCircle className="animate-spin" /> : "Clear selected"}
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useOptimistic, useSyncExternalStore, useTransition } from "react";
+import { emitTrackNotification } from "@/components/pwa/notification-toast";
 import { enqueue, getOutbox, getServerOutbox, isOffline, subscribeOutbox } from "@/lib/offline/outbox";
 import type { Day } from "@/lib/dates";
+import { isDone } from "@/lib/habits/stats";
 import type { HabitView } from "@/lib/habits/view";
 import { haptic } from "@/lib/mobile";
 import { setHabitValue } from "@/server/actions/habits";
@@ -32,6 +34,17 @@ export function useHabitLogs(habits: HabitView[]) {
 
   const setValue = (habitId: string, date: Day, value: number) => {
     haptic(10);
+    const targetHabit = withQueued.find((h) => h.id === habitId);
+    const wasDone = targetHabit ? isDone(targetHabit, targetHabit.logs[date]) : false;
+    const nowDone = targetHabit ? isDone(targetHabit, value) : false;
+    if (targetHabit && targetHabit.type !== "quit" && !wasDone && nowDone) {
+      emitTrackNotification({
+        title: "Habit completed!",
+        body: `${targetHabit.name} done for today.`,
+        url: `/habits/${targetHabit.id}`,
+        tag: `habit-${targetHabit.id}`,
+      });
+    }
     startTransition(async () => {
       apply({ habitId, date, value });
       if (!navigator.onLine) return void enqueue({ kind: "habit", habitId, date, value });

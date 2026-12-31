@@ -46,6 +46,7 @@ import { XpBar } from "@/components/module/xp-bar";
 import { NumberTicker } from "@/components/motion/number-ticker";
 import { LifeBreakdown } from "@/components/progress/life-breakdown";
 import { RecentAchievements } from "@/components/progress/recent-achievements";
+import { emitTrackNotification } from "@/components/pwa/notification-toast";
 import { WeekCompare } from "@/components/progress/week-compare";
 import { Button } from "@/components/ui/button";
 import { CardLabel } from "@/components/ui/card";
@@ -1205,7 +1206,7 @@ function ExpandedWidgetModal({
                   const queue = () => {
                     enqueue({ kind: "weight", fields });
                     setWeight("");
-                    setStatusMsg("Queued offline · will sync!");
+                    setStatusMsg("Saved on device!");
                   };
                   if (!navigator.onLine) return queue();
                   const fd = new FormData();
@@ -1215,6 +1216,7 @@ function ExpandedWidgetModal({
                     await logBodyMetric(undefined, fd);
                     setWeight("");
                     setStatusMsg("Weight saved!");
+                    emitTrackNotification({ title: "Weight logged", body: `${fields.weight} ${data.units}`, url: "/gym" });
                     router.refresh();
                   } catch (err) {
                     if (isOffline(err)) return queue();
@@ -1246,13 +1248,14 @@ function ExpandedWidgetModal({
                   const queue = () => {
                     enqueue({ kind: "til", text, skillId: null });
                     setTil("");
-                    setStatusMsg("Queued offline · will sync!");
+                    setStatusMsg("Saved on device!");
                   };
                   if (!navigator.onLine) return queue();
                   try {
                     await addTil(text, null);
                     setTil("");
                     setStatusMsg("TIL saved!");
+                    emitTrackNotification({ title: "TIL saved", body: text, url: "/learning" });
                     router.refresh();
                   } catch (err) {
                     if (isOffline(err)) return queue();
@@ -1281,13 +1284,14 @@ function ExpandedWidgetModal({
                     const queue = () => {
                       enqueue({ kind: "reading", bookId: data.readingNow!.id, mode: "add", value: n, date: data.today });
                       setPages("");
-                      setStatusMsg("Queued offline · will sync!");
+                      setStatusMsg("Saved on device!");
                     };
                     if (!navigator.onLine) return queue();
                     try {
                       await logReading(data.readingNow!.id, "add", n, data.today);
                       setPages("");
                       setStatusMsg(`Logged +${n} pages!`);
+                      emitTrackNotification({ title: "Reading logged", body: `+${n} pages · ${data.readingNow!.title}`, url: `/books/${data.readingNow!.id}` });
                       router.refresh();
                     } catch (err) {
                       if (isOffline(err)) return queue();
@@ -1337,12 +1341,13 @@ function ExpandedWidgetModal({
                   };
                   const queue = () => {
                     enqueue({ kind: "journal", date: data.today, entry });
-                    setStatusMsg("Queued offline · will sync!");
+                    setStatusMsg("Saved on device!");
                   };
                   if (!navigator.onLine) return queue();
                   try {
                     await saveEntry(data.today, entry);
                     setStatusMsg("Journal updated!");
+                    emitTrackNotification({ title: "Check-in saved", url: "/journal" });
                     router.refresh();
                   } catch (err) {
                     if (isOffline(err)) return queue();
