@@ -9,6 +9,7 @@ import { useWidth } from "@/components/charts/use-width";
 import { NumberTicker } from "@/components/motion/number-ticker";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
 import { PageHeader } from "@/components/module/page-header";
+import { PageResetButton } from "@/components/module/page-reset-button";
 import { XpBar } from "@/components/module/xp-bar";
 import { Card, CardLabel } from "@/components/ui/card";
 import { type Day, toDate, formatDate } from "@/lib/dates";
@@ -54,9 +55,16 @@ export function ProgressView({
         title="Progress"
         description="Levels, XP and achievements across everything you track."
         actions={
-          <Link href={`/progress/${year}`} className="inline-flex h-10 items-center rounded-full bg-surface px-4 shadow-soft text-xs font-medium text-muted transition-colors hover:bg-foreground hover:text-background">
-            {year} in review →
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <PageResetButton
+              scope="progress"
+              label="Progress"
+              description="Resets your XP to 0 and clears unlocked achievement history."
+            />
+            <Link href={`/progress/${year}`} className="inline-flex h-10 items-center rounded-full bg-surface px-4 shadow-soft text-xs font-medium text-muted transition-colors hover:bg-foreground hover:text-background">
+              {year} in review →
+            </Link>
+          </div>
         }
       />
 

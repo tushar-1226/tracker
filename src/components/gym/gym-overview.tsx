@@ -11,6 +11,7 @@ import { Magnetic } from "@/components/motion/magnetic";
 import { NumberTicker } from "@/components/motion/number-ticker";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
 import { PageHeader } from "@/components/module/page-header";
+import { PageResetButton } from "@/components/module/page-reset-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { type Day, addDays, toDate, formatDate } from "@/lib/dates";
@@ -74,21 +75,28 @@ export function GymOverview({
         title="Gym"
         description="Workouts, personal records and body progress."
         actions={
-          active ? (
-            <Magnetic>
-              <Button asChild>
-                <Link href={`/gym/workout/${active.id}`}>
-                  <Play /> Resume {active.name}
-                </Link>
-              </Button>
-            </Magnetic>
-          ) : (
-            <Magnetic>
-              <Button onClick={() => start()} disabled={pending}>
-                <Plus /> Start workout
-              </Button>
-            </Magnetic>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            <PageResetButton
+              scope="gym"
+              label="Gym"
+              description="Clears all workouts, sets, templates, custom exercises, and body weight entries."
+            />
+            {active ? (
+              <Magnetic>
+                <Button asChild>
+                  <Link href={`/gym/workout/${active.id}`}>
+                    <Play /> Resume {active.name}
+                  </Link>
+                </Button>
+              </Magnetic>
+            ) : (
+              <Magnetic>
+                <Button onClick={() => start()} disabled={pending}>
+                  <Plus /> Start workout
+                </Button>
+              </Magnetic>
+            )}
+          </div>
         }
       />
 

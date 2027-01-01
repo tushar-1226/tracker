@@ -7,6 +7,7 @@ import { Ring } from "@/components/charts/ring";
 import { Magnetic } from "@/components/motion/magnetic";
 import { Reveal } from "@/components/motion/reveal";
 import { PageHeader } from "@/components/module/page-header";
+import { PageResetButton } from "@/components/module/page-reset-button";
 import { Button } from "@/components/ui/button";
 import { Chips } from "@/components/ui/chips";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -83,11 +84,18 @@ export function GoalsView({ goals, lookups, today, units, currency }: { goals: G
         title="Goals"
         description="Long-term goals that track themselves from your data."
         actions={
-          <Magnetic>
-            <Button onClick={() => setForm((f) => ({ open: true, key: f.key + 1 }))}>
-              <Plus /> New goal
-            </Button>
-          </Magnetic>
+          <div className="flex flex-wrap items-center gap-2">
+            <PageResetButton
+              scope="goals"
+              label="Goals"
+              description="Removes all goals and milestones so you can start fresh."
+            />
+            <Magnetic>
+              <Button onClick={() => setForm((f) => ({ open: true, key: f.key + 1 }))}>
+                <Plus /> New goal
+              </Button>
+            </Magnetic>
+          </div>
         }
       />
 

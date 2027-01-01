@@ -55,19 +55,39 @@ type MoneyTable =
 const scopeOf = (t: MoneyTable, userId: string, workspaceId: string | null) =>
   workspaceId ? eq(t.workspaceId, workspaceId) : and(eq(t.userId, userId), isNull(t.workspaceId));
 
-/** First visit: default categories and a Cash account. Safe to call on every request. */
+const inFlightSetup = new Map<string, Promise<void>>();
+
+/** First visit: default categories plus Online (bank) and Cash accounts. Safe under concurrent requests. */
 export async function ensureMoneySetup(userId: string, workspaceId: string | null = null) {
-  const [{ n }] = await db.select({ n: count() }).from(categories).where(scopeOf(categories, userId, workspaceId));
-  if (n > 0) return;
-  await db.transaction(async (tx) => {
-    const [{ again }] = await tx.select({ again: count() }).from(categories).where(scopeOf(categories, userId, workspaceId));
-    if (again > 0) return;
-    await tx.insert(categories).values(
-      DEFAULT_CATEGORIES.map(([name, kind, icon], position) => ({ userId, workspaceId, name, kind, icon, position })),
-    );
-    const [{ a }] = await tx.select({ a: count() }).from(accounts).where(scopeOf(accounts, userId, workspaceId));
-    if (a === 0) await tx.insert(accounts).values({ userId, workspaceId, name: "Cash", type: "cash" });
+  const key = `${userId}:${workspaceId ?? "personal"}`;
+  const existing = inFlightSetup.get(key);
+  if (existing) return existing;
+
+  const run = (async () => {
+    const [{ n }] = await db.select({ n: count() }).from(categories).where(scopeOf(categories, userId, workspaceId));
+    if (n > 0) return;
+    await db.transaction(async (tx) => {
+      // Serialize concurrent cold-start/post-reset setups across workers & tabs.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
+      const [{ again }] = await tx.select({ again: count() }).from(categories).where(scopeOf(categories, userId, workspaceId));
+      if (again > 0) return;
+      await tx.insert(categories).values(
+        DEFAULT_CATEGORIES.map(([name, kind, icon], position) => ({ userId, workspaceId, name, kind, icon, position })),
+      );
+      const [{ a }] = await tx.select({ a: count() }).from(accounts).where(scopeOf(accounts, userId, workspaceId));
+      if (a === 0) {
+        await tx.insert(accounts).values([
+          { userId, workspaceId, name: "Online", type: "bank", position: 0 },
+          { userId, workspaceId, name: "Cash", type: "cash", position: 1 },
+        ]);
+      }
+    });
+  })().finally(() => {
+    inFlightSetup.delete(key);
   });
+
+  inFlightSetup.set(key, run);
+  return run;
 }
 
 /** Turns due recurring rules into real transactions (idempotent). */

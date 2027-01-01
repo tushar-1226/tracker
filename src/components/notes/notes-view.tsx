@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Magnetic } from "@/components/motion/magnetic";
 import { PageHeader } from "@/components/module/page-header";
+import { PageResetButton } from "@/components/module/page-reset-button";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { createNote } from "@/server/actions/notes";
@@ -47,13 +48,20 @@ export function NotesView({ notes, tags, now }: { notes: NoteCard[]; tags: strin
         title="Notes"
         description="Ideas worth keeping."
         actions={
-          <form action={createNote}>
-            <Magnetic>
-              <Button type="submit">
-                <Plus /> New note
-              </Button>
-            </Magnetic>
-          </form>
+          <div className="flex flex-wrap items-center gap-2">
+            <PageResetButton
+              scope="notes"
+              label="Notes"
+              description="Removes all notes so you can start fresh."
+            />
+            <form action={createNote}>
+              <Magnetic>
+                <Button type="submit">
+                  <Plus /> New note
+                </Button>
+              </Magnetic>
+            </form>
+          </div>
         }
       />
 

@@ -9,6 +9,7 @@ import { Magnetic } from "@/components/motion/magnetic";
 import { NumberTicker } from "@/components/motion/number-ticker";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
 import { PageHeader } from "@/components/module/page-header";
+import { PageResetButton } from "@/components/module/page-reset-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -63,11 +64,18 @@ export function BooksView({
         title="Books"
         description="Your library and reading goal."
         actions={
-          <Magnetic>
-            <Button onClick={() => setAdd((a) => ({ open: true, key: a.key + 1 }))}>
-              <Plus /> Add book
-            </Button>
-          </Magnetic>
+          <div className="flex flex-wrap items-center gap-2">
+            <PageResetButton
+              scope="books"
+              label="Books"
+              description="Clears your library, reading logs, and saved highlights."
+            />
+            <Magnetic>
+              <Button onClick={() => setAdd((a) => ({ open: true, key: a.key + 1 }))}>
+                <Plus /> Add book
+              </Button>
+            </Magnetic>
+          </div>
         }
       />
 

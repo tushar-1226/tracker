@@ -3,8 +3,9 @@
 import { useServerInsertedHTML } from "next/navigation";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
-export const THEMES = ["white", "dark", "brown"] as const;
+export const THEMES = ["white", "matcha", "peach", "sky", "lavender", "dark", "brown", "cyber", "forest"] as const;
 export type Theme = (typeof THEMES)[number];
+export const LIGHT_THEMES = new Set<Theme>(["white", "matcha", "peach", "sky", "lavender"]);
 export const THEME_KEY = "theme";
 const DEFAULT_THEME: Theme = "white";
 
@@ -37,7 +38,7 @@ export function applyTheme(theme: Theme) {
   const root = document.documentElement;
   root.classList.remove(...THEMES);
   root.classList.add(theme);
-  root.style.colorScheme = theme === "white" ? "light" : "dark";
+  root.style.colorScheme = LIGHT_THEMES.has(theme) ? "light" : "dark";
 }
 
 /** Briefly turns CSS transitions off so every surface switches colour at once instead of fading unevenly. */
@@ -71,7 +72,7 @@ export function useTheme() {
  * ThemeScript, not written as a <script> in JSX: React warns in development about a script rendered by a
  * component, since it never runs on the client (it only needs to run on the initial document).
  */
-const THEME_SCRIPT = `try{var t=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(t!=="dark"&&t!=="brown")t="white";var r=document.documentElement;r.classList.remove("white","dark","brown");r.classList.add(t);r.style.colorScheme=t==="white"?"light":"dark"}catch(e){}`;
+const THEME_SCRIPT = `try{var all=${JSON.stringify(THEMES)};var light=${JSON.stringify([...LIGHT_THEMES])};var t=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(all.indexOf(t)===-1)t="white";var r=document.documentElement;r.classList.remove.apply(r.classList,all);r.classList.add(t);r.style.colorScheme=light.indexOf(t)!==-1?"light":"dark"}catch(e){}`;
 
 /**
  * Puts THEME_SCRIPT into the server-rendered HTML once (useServerInsertedHTML runs on every flush, hence the

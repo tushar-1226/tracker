@@ -182,7 +182,8 @@ const RESET_OPTIONS: { value: ResetScope; label: string; hint: string }[] = [
   { value: "learning", label: "Learning", hint: "Clears skills, study sessions, and TILs" },
   { value: "books", label: "Books", hint: "Clears books, reading logs, and highlights" },
   { value: "mind", label: "Journal & Notes", hint: "Clears journal entries and notes" },
-  { value: "goals", label: "Goals & Achievements", hint: "Clears goals, milestones, badges, and XP" },
+  { value: "goals", label: "Goals", hint: "Clears goals and milestones" },
+  { value: "progress", label: "Progress & XP", hint: "Resets XP to 0 and clears unlocked achievements" },
 ];
 
 export function DataCard() {

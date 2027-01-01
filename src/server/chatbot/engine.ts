@@ -14,6 +14,7 @@ import { getHoroscope, horoscopeLine } from "@/server/horoscope";
 import { getProgress } from "@/server/progress";
 import { markProgressChanged } from "@/server/progress-changed";
 import { ensureMoneySetup, listAccounts, listCategories, spentOn } from "@/server/queries/money";
+import { listHabits } from "@/server/queries/habits";
 import { searchAll } from "@/server/actions/search";
 import { getPeriodSummaries } from "@/server/summary";
 import { resolveActiveWorkspaceId } from "@/server/workspaces";
@@ -255,7 +256,39 @@ export async function runChatbotTurn({
     return executeCommand({ cmd, userId: user.id, workspaceId, today, units, money });
   }
 
-  // 2. Load live Track snapshot for answers & optional LLM grounding
+  const lower = clean.toLowerCase();
+
+  // Fast path: greetings / help (0 extra DB queries)
+  if (/^(hi|hello|hey|namaste|yo|help|\?)/i.test(lower) || /\bwhat can you do\b/i.test(lower)) {
+    return {
+      reply: `Hey ${user.name}! Ask me about your day, weekly progress, or log things right here:\n• "spent 250 chai" or "income 5,000 freelance"\n• "done <habit>" or "create habit <name>"\n• "weight 71.5", "study 30 min", or "read 20 pages"\n• "mood good", "til <insight>", or "note <text>"\n• "compare this week" or "search <keyword>"`,
+      mode: "built-in",
+      suggestions: ["Plan my day", "Compare this week", "Where did I spend?", "What habits are left?"],
+    };
+  }
+
+  // Fast path: simple pending-habits lookup (1 query instead of full 20-query progress snapshot)
+  if (/\b(habit|routine|pending|left|bacha)\b/i.test(lower) && !/\b(best|top|longest|consistency|week|compare|plan|coach|summary)\b/i.test(lower)) {
+    const fastHabits = await listHabits(user.id, workspaceId);
+    const fastItems = fastHabits.map((h) => ({ habit: h, logs: logMap(h) }));
+    const fastTally = dayCompletion(fastItems, today);
+    const fastPending = fastHabits.filter((h) => h.type !== "quit" && !isDone(h, h.logs[today]));
+    const leftNames = fastPending.slice(0, 6).map((h) => h.name);
+    const reply =
+      fastTally.due === 0
+        ? "You don't have any habits due today."
+        : fastPending.length === 0
+          ? `All ${fastTally.due} habits due today are done! Nice consistency.`
+          : `${fastTally.done}/${fastTally.due} habits done today. Still left: ${leftNames.join(", ")}${fastPending.length > 6 ? ` (+${fastPending.length - 6} more)` : ""}. Reply "done <habit>" to check one off.`;
+    return {
+      reply,
+      mode: "built-in",
+      cards: [{ label: "Habits today", value: `${fastTally.done}/${fastTally.due} done`, href: "/habits" }],
+      suggestions: fastPending[0] ? [`done ${fastPending[0].name}`, "Best streaks"] : ["Plan my day"],
+    };
+  }
+
+  // 2. Load live Track snapshot for analytical answers & optional LLM grounding
   const [snapshot, spentToday] = await Promise.all([
     getProgress(),
     spentOn(user.id, today, workspaceId),
@@ -270,8 +303,6 @@ export async function runChatbotTurn({
   const todayJournal = entries.find((e) => e.date === today) ?? null;
   const weekStart = startOfWeek(today, user.settings.weekStartsOn ?? 1);
   const workoutsWeek = workouts.filter((w) => w.finishedAt && w.date >= weekStart && w.date <= addDays(weekStart, 6)).length;
-
-  const lower = clean.toLowerCase();
 
   // Search query: "search ...", "find ..."
   const searchMatch = clean.match(/^(?:search|find|lookup)\s+(.+)$/i);
@@ -322,15 +353,6 @@ export async function runChatbotTurn({
         suggestions: ["Today's summary", "What habits are left?", "Spent today & budget"],
       };
     }
-  }
-
-  // Built-in Q&A responses
-  if (/^(hi|hello|hey|namaste|yo|help|\?)/i.test(lower) || /\bwhat can you do\b/i.test(lower)) {
-    return {
-      reply: `Hey ${user.name}! Ask me about your day, weekly progress, or log things right here:\n• "spent 250 chai" or "income 5,000 freelance"\n• "done <habit>" or "create habit <name>"\n• "weight 71.5", "study 30 min", or "read 20 pages"\n• "mood good", "til <insight>", or "note <text>"\n• "compare this week" or "search <keyword>"`,
-      mode: "built-in",
-      suggestions: ["Plan my day", "Compare this week", "Where did I spend?", "What habits are left?"],
-    };
   }
 
   if (/\b(coach|advice|focus|plan|suggest|what should i do|kya karu)\b/i.test(lower)) {

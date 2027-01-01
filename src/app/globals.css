@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "lenis/dist/lenis.css";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *, .brown, .brown *, .cyber, .cyber *, .forest, .forest *));
 
 /* ---------- Neo-Brutalist Pop Tokens ---------- */
 @property --tint {
@@ -90,6 +90,168 @@
   --c-mind: #e879f9;
   --c-astro: #a78bfa;
   --on-tint: #111111;
+  color-scheme: dark;
+}
+
+.matcha {
+  /* Matcha Mint — Soft Sage & Forest Ink */
+  --background: #f3faf3;
+  --surface: #ffffff;
+  --subtle: #dcfce7;
+  --border: #0f2419;
+  --hairline: #0f2419;
+  --muted: #3f6251;
+  --foreground: #0f2419;
+  --inverse: #ffffff;
+  --highlight: transparent;
+  --shadow-color: #0f2419;
+  --shadow-soft: 3px 3px 0 0 var(--shadow-color);
+  --shadow-lift: 5px 5px 0 0 var(--shadow-color);
+
+  --c-accent: #4ade80;
+  --c-habits: #2dd4bf;
+  --c-money: #facc15;
+  --c-fitness: #fb7185;
+  --c-learning: #38bdf8;
+  --c-reading: #fb923c;
+  --c-mind: #f472b6;
+  --c-astro: #a78bfa;
+  --on-tint: #0f2419;
+  color-scheme: light;
+}
+
+.peach {
+  /* Peach Sorbet — Blush Cream & Espresso Ink */
+  --background: #fff5f0;
+  --surface: #ffffff;
+  --subtle: #ffedd5;
+  --border: #231410;
+  --hairline: #231410;
+  --muted: #785247;
+  --foreground: #231410;
+  --inverse: #ffffff;
+  --highlight: transparent;
+  --shadow-color: #231410;
+  --shadow-soft: 3px 3px 0 0 var(--shadow-color);
+  --shadow-lift: 5px 5px 0 0 var(--shadow-color);
+
+  --c-accent: #fb7185;
+  --c-habits: #34d399;
+  --c-money: #fbbf24;
+  --c-fitness: #f97316;
+  --c-learning: #38bdf8;
+  --c-reading: #fb923c;
+  --c-mind: #f472b6;
+  --c-astro: #a78bfa;
+  --on-tint: #231410;
+  color-scheme: light;
+}
+
+.sky {
+  /* Retro Sky — Crisp Azure Paper & Navy Ink */
+  --background: #f0f7ff;
+  --surface: #ffffff;
+  --subtle: #dbeafe;
+  --border: #0f172a;
+  --hairline: #0f172a;
+  --muted: #475569;
+  --foreground: #0f172a;
+  --inverse: #ffffff;
+  --highlight: transparent;
+  --shadow-color: #0f172a;
+  --shadow-soft: 3px 3px 0 0 var(--shadow-color);
+  --shadow-lift: 5px 5px 0 0 var(--shadow-color);
+
+  --c-accent: #38bdf8;
+  --c-habits: #34d399;
+  --c-money: #facc15;
+  --c-fitness: #fb7185;
+  --c-learning: #60a5fa;
+  --c-reading: #fb923c;
+  --c-mind: #f472b6;
+  --c-astro: #818cf8;
+  --on-tint: #0f172a;
+  color-scheme: light;
+}
+
+.lavender {
+  /* Lilac Fizz — Pastel Violet & Plum Ink */
+  --background: #f7f3ff;
+  --surface: #ffffff;
+  --subtle: #ede9fe;
+  --border: #1a102b;
+  --hairline: #1a102b;
+  --muted: #5b4b75;
+  --foreground: #1a102b;
+  --inverse: #ffffff;
+  --highlight: transparent;
+  --shadow-color: #1a102b;
+  --shadow-soft: 3px 3px 0 0 var(--shadow-color);
+  --shadow-lift: 5px 5px 0 0 var(--shadow-color);
+
+  --c-accent: #c084fc;
+  --c-habits: #34d399;
+  --c-money: #facc15;
+  --c-fitness: #fb7185;
+  --c-learning: #38bdf8;
+  --c-reading: #fb923c;
+  --c-mind: #f472b6;
+  --c-astro: #a78bfa;
+  --on-tint: #1a102b;
+  color-scheme: light;
+}
+
+.cyber {
+  /* Neon Cyber — Deep Slate & Electric Cyan */
+  --background: #090d16;
+  --surface: #111827;
+  --subtle: #1e293b;
+  --border: #e2e8f0;
+  --hairline: #334155;
+  --muted: #94a3b8;
+  --foreground: #e2e8f0;
+  --inverse: #090d16;
+  --highlight: transparent;
+  --shadow-color: var(--tint);
+  --shadow-soft: 3px 3px 0 0 var(--shadow-color);
+  --shadow-lift: 5px 5px 0 0 var(--shadow-color);
+
+  --c-accent: #22d3ee;
+  --c-habits: #34d399;
+  --c-money: #fde047;
+  --c-fitness: #fb7185;
+  --c-learning: #60a5fa;
+  --c-reading: #fb923c;
+  --c-mind: #f472b6;
+  --c-astro: #a78bfa;
+  --on-tint: #090d16;
+  color-scheme: dark;
+}
+
+.forest {
+  /* Pine Night — Deep Forest & Neon Mint */
+  --background: #0c1713;
+  --surface: #13231d;
+  --subtle: #1d352c;
+  --border: #ecfdf5;
+  --hairline: #2d4f42;
+  --muted: #9cc4b4;
+  --foreground: #ecfdf5;
+  --inverse: #0c1713;
+  --highlight: transparent;
+  --shadow-color: var(--tint);
+  --shadow-soft: 3px 3px 0 0 var(--shadow-color);
+  --shadow-lift: 5px 5px 0 0 var(--shadow-color);
+
+  --c-accent: #4ade80;
+  --c-habits: #2dd4bf;
+  --c-money: #facc15;
+  --c-fitness: #fb7185;
+  --c-learning: #38bdf8;
+  --c-reading: #fb923c;
+  --c-mind: #f472b6;
+  --c-astro: #a78bfa;
+  --on-tint: #0c1713;
   color-scheme: dark;
 }
 

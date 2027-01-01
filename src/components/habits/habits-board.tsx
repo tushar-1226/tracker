@@ -8,6 +8,7 @@ import { useRef, useState, useTransition } from "react";
 import { Heatmap, HeatmapLegend } from "@/components/charts/heatmap";
 import { Magnetic } from "@/components/motion/magnetic";
 import { PageHeader } from "@/components/module/page-header";
+import { PageResetButton } from "@/components/module/page-reset-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -64,11 +65,18 @@ export function HabitsBoard({
         title="Habits"
         description="Build streaks, one day at a time."
         actions={
-          <Magnetic>
-            <Button onClick={() => openForm()}>
-              <Plus /> New habit
-            </Button>
-          </Magnetic>
+          <div className="flex flex-wrap items-center gap-2">
+            <PageResetButton
+              scope="habits"
+              label="Habits"
+              description="Removes all habits and check-in history so you can start fresh."
+            />
+            <Magnetic>
+              <Button onClick={() => openForm()}>
+                <Plus /> New habit
+              </Button>
+            </Magnetic>
+          </div>
         }
       />
 

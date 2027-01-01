@@ -10,6 +10,7 @@ import { LineChart } from "@/components/charts/line-chart";
 import { Magnetic } from "@/components/motion/magnetic";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
 import { PageHeader } from "@/components/module/page-header";
+import { PageResetButton } from "@/components/module/page-reset-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { type MonthKey, monthLabel } from "@/lib/money/math";
@@ -59,7 +60,12 @@ export function MoneyOverview({
         title="Money"
         description="Accounts, cash flow and net worth."
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <PageResetButton
+              scope="money"
+              label="Money"
+              description="Clears all accounts, transactions, repeating rules, budgets, and savings goals."
+            />
             <Button variant="outline" onClick={() => openAccount()}>
               Add account
             </Button>

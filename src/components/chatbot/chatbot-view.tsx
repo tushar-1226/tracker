@@ -328,7 +328,7 @@ export function ChatbotView({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder='Ask anything or log: "spent 250 chai"'
-          aria-label="Message Track Chatbot"
+          aria-label="Message Track Assistant"
           maxLength={2000}
           className="h-11 min-w-0 flex-1 rounded-xl border-2 border-border bg-subtle px-3.5 text-sm font-medium outline-none placeholder:text-muted focus:bg-surface"
         />

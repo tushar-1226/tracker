@@ -9,6 +9,7 @@ import { HABIT_ICONS, HabitIcon } from "@/components/habits/icons";
 import { NumberTicker } from "@/components/motion/number-ticker";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
 import { PageHeader } from "@/components/module/page-header";
+import { PageResetButton } from "@/components/module/page-reset-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { Chips } from "@/components/ui/chips";
@@ -79,7 +80,12 @@ export function LearningView({
         title="Learning"
         description="Skills, study hours and things you learned."
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <PageResetButton
+              scope="learning"
+              label="Learning"
+              description="Clears all skills, study sessions, saved resources, and TILs."
+            />
             <Button variant="outline" onClick={() => setSkillForm((f) => ({ open: true, key: f.key + 1 }))}>
               New skill
             </Button>

@@ -9,6 +9,7 @@ import { LineChart } from "@/components/charts/line-chart";
 import { Ring } from "@/components/charts/ring";
 import { MonthNav } from "@/components/module/month-nav";
 import { PageHeader } from "@/components/module/page-header";
+import { PageResetButton } from "@/components/module/page-reset-button";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
 import { Card, CardLabel } from "@/components/ui/card";
@@ -78,6 +79,11 @@ export function BudgetView({
         description="Monthly limits, pace and savings goals."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <PageResetButton
+              scope="budget"
+              label="Budget"
+              description="Clears all monthly limits and savings goals (keeps your accounts and transactions)."
+            />
             <MonthNav month={month} max={monthOf(today)} href={(m) => `/budget?month=${m}`} />
             <CategoryManager />
           </div>

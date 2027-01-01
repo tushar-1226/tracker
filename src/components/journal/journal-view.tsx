@@ -9,6 +9,7 @@ import { ColumnChart } from "@/components/charts/column-chart";
 import { Heatmap } from "@/components/charts/heatmap";
 import { LineChart } from "@/components/charts/line-chart";
 import { Reveal } from "@/components/motion/reveal";
+import { PageResetButton } from "@/components/module/page-reset-button";
 import { Card, CardLabel } from "@/components/ui/card";
 import { type Day, addDays, eachDay, toDate, formatDate } from "@/lib/dates";
 import { MOOD_LABEL } from "@/lib/growth";
@@ -64,7 +65,12 @@ export function JournalView({
           <h1 className="text-4xl leading-[0.9] font-semibold tracking-tight md:text-7xl">Journal</h1>
           <p className="mt-2 text-sm text-muted md:text-base">{date === today ? "Today, " : ""}{long(date)}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <PageResetButton
+            scope="journal"
+            label="Journal"
+            description="Clears all mood, sleep, gratitude, and journal entries."
+          />
           <Link href={`/journal?date=${addDays(date, -1)}`} scroll={false} aria-label="Previous day" className="inline-flex size-9 items-center justify-center rounded-full bg-subtle transition-colors hover:bg-foreground hover:text-background">
             <ChevronLeft className="size-4" />
           </Link>

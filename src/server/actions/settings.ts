@@ -47,7 +47,7 @@ export async function changePassword(current: string, next: string) {
   return { ok: true };
 }
 
-const RESET_SCOPES = ["all", "habits", "money", "gym", "learning", "books", "mind", "goals"] as const;
+const RESET_SCOPES = ["all", "habits", "money", "budget", "gym", "learning", "books", "notes", "journal", "mind", "goals", "progress"] as const;
 export type ResetScope = (typeof RESET_SCOPES)[number];
 
 /**
@@ -76,21 +76,29 @@ export async function resetAppData(rawScope: ResetScope) {
         ? [t.habitLogs, t.habits]
         : scope === "money"
           ? [t.goalContributions, t.savingsGoals, t.budgets, t.transactions, t.recurringRules, t.accounts, t.categories]
-          : scope === "gym"
-            ? [t.workoutSets, t.workouts, t.workoutTemplates, t.exercises, t.bodyMetrics]
-            : scope === "learning"
-              ? [t.studySessions, t.resources, t.tils, t.skills]
-              : scope === "books"
-                ? [t.highlights, t.readingLogs, t.books]
-                : scope === "mind"
-                  ? [t.notes, t.journalEntries]
-                  : [t.goalMilestones, t.goals, t.achievementsUnlocked, t.xpEvents];
+          : scope === "budget"
+            ? [t.goalContributions, t.savingsGoals, t.budgets]
+            : scope === "gym"
+              ? [t.workoutSets, t.workouts, t.workoutTemplates, t.exercises, t.bodyMetrics]
+              : scope === "learning"
+                ? [t.studySessions, t.resources, t.tils, t.skills]
+                : scope === "books"
+                  ? [t.highlights, t.readingLogs, t.books]
+                  : scope === "notes"
+                    ? [t.notes]
+                    : scope === "journal"
+                      ? [t.journalEntries]
+                      : scope === "mind"
+                        ? [t.notes, t.journalEntries]
+                        : scope === "goals"
+                          ? [t.goalMilestones, t.goals]
+                          : [t.achievementsUnlocked, t.xpEvents];
 
     for (const table of targets) {
       await tx.delete(table).where(eq(table.userId, user.id));
     }
 
-    if (scope === "goals") {
+    if (scope === "progress") {
       await tx
         .update(t.users)
         .set({ xp: 0, progressSyncedAt: null, progressChangedAt: new Date() })
